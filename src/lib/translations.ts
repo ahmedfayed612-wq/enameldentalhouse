@@ -62,6 +62,9 @@ const en = {
   resultsSubtitle: "Recent before/after cases — more available on request.",
   resultsBefore: "Before",
   resultsAfter: "After",
+  resultsCase: "Case",
+  carouselPrev: "Previous case",
+  carouselNext: "Next case",
 
   doctorTitle: "Meet your dentist",
   doctorName: "Dr. Mohamed Ibrahim Zaki",
@@ -146,12 +149,13 @@ const en = {
 
   locTitle: "Visit the clinic",
   locAddressLabel: "Address",
-  locAddress: "Obour City, Cairo, Egypt",
+  locAddress: "Medical Destination Mall, 9th District, Obour City — Clinic S-03, 2nd floor",
   locHoursLabel: "Working hours",
   locHours: "Sat – Thu: 12 PM – 10 PM · Friday: Closed",
   locPhoneLabel: "Phone",
   locPhone: "+20 100 026 8550",
   locWhatsapp: "WhatsApp Us",
+  mapOpen: "Open in Google Maps",
   locMapPlaceholder: "Google Map will appear here.",
 
   footerTagline: "Dentistry that treats you like family.",
@@ -313,6 +317,9 @@ const ar: typeof en = {
   resultsSubtitle: "أحدث حالات قبل وبعد — صور كاملة متاحة عند الطلب.",
   resultsBefore: "قبل",
   resultsAfter: "بعد",
+  resultsCase: "حالة",
+  carouselPrev: "الحالة السابقة",
+  carouselNext: "الحالة التالية",
 
   doctorTitle: "اتعرف على طبيبك",
   doctorName: "د. محمد إبراهيم زكي",
@@ -391,12 +398,13 @@ const ar: typeof en = {
 
   locTitle: "زورنا في العيادة",
   locAddressLabel: "العنوان",
-  locAddress: "مدينة العبور، القاهرة، مصر",
+  locAddress: "الحي التاسع، مدينة العبور، ميديكال ديستنيشن مول — عيادة S-03، الدور الثاني",
   locHoursLabel: "ساعات العمل",
   locHours: "السبت – الخميس: ١٢ ظهراً – ١٠ مساءً · الجمعة: مغلق",
   locPhoneLabel: "الموبايل",
   locPhone: "+20 100 026 8550",
   locWhatsapp: "تواصل واتساب",
+  mapOpen: "افتح في خرائط Google",
   locMapPlaceholder: "هتظهر هنا خريطة جوجل.",
 
   footerTagline: "طب أسنان بيعاملك زي العيلة.",

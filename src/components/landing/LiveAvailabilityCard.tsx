@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import GoogleMapEmbed from "@/components/landing/GoogleMapEmbed";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -68,8 +68,10 @@ export function LiveAvailabilityCard() {
           href="#booking"
           className="mt-6 block min-h-12 w-full rounded-xl bg-deep py-3.5 text-center text-sm font-semibold text-deep-foreground transition-opacity hover:opacity-90"
         >
-          {t("ctaReserveSlot")}
-        </a>
+          {/* Google Maps embed for the location */}
+          <div className="mt-6">
+            <GoogleMapEmbed src="https://maps.app.goo.gl/f4cCqN3wvsgyw69K6" />
+          </div>
       </div>
     </div>
   );
