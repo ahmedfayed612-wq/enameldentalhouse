@@ -11,10 +11,13 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // Build as a client-only Single Page Application. The previous SSR/Vercel
+    // serverless bundle cannot run on Hostinger (it produced a 403 because there
+    // was no index.html at the web root). SPA mode emits a plain static site
+    // (index.html + /assets) that can be uploaded to any web host.
+    spa: { enabled: true },
   },
-  // Hard-pin the Vercel preset so the build targets Vercel's serverless
-  // runtime instead of the Cloudflare default Lovable forces.
-  nitro: {
-    preset: "vercel",
-  },
+  // Disable the Nitro deploy plugin: no server runtime is needed for a static
+  // SPA build, and we don't want a platform-specific bundle.
+  nitro: false,
 });
