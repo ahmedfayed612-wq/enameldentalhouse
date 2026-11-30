@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 import {
   NEXT_STATUS,
   STATUS_META,
@@ -43,24 +44,28 @@ export function AppointmentItem({
   onEdit?: (a: AppointmentRow) => void;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const next = NEXT_STATUS[a.status];
   const canNoShow = a.status === "arrived" || a.status === "waiting";
   const canCancel = !["completed", "cancelled", "no_show"].includes(a.status);
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <span className="w-14 shrink-0 text-sm font-semibold tabular-nums text-foreground" dir="ltr">
-        {fmtTime12(a.starts_at)}
+      <span
+        className="min-w-[118px] shrink-0 text-sm font-semibold tabular-nums text-foreground"
+        dir="ltr"
+      >
+        {fmtTime12(a.starts_at)} – {fmtTime12(a.ends_at)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">
-          {a.patients?.full_name ?? "Unknown patient"}
+          {a.patients?.full_name ?? t("apptUnknownPatient")}
         </p>
         {!compact && (
           <p className="truncate text-xs text-muted-foreground">
-            {a.services ? (a.services.name_ar ?? a.services.name_en) : "Service"}
+            {a.services ? (a.services.name_ar ?? a.services.name_en) : t("apptService")}
             {a.patients?.phone ? ` · ${a.patients.phone}` : ""}
-            {a.source === "web" && " · web"}
+            {a.source === "web" && ` · ${t("apptWeb")}`}
           </p>
         )}
         {a.notes && (
@@ -76,7 +81,7 @@ export function AppointmentItem({
         )}
         {canNoShow && (
           <Button size="sm" variant="outline" onClick={() => onStatus(a, "no_show")}>
-            No-show
+            {t("apptNoShow")}
           </Button>
         )}
         {canCancel && (
@@ -85,15 +90,15 @@ export function AppointmentItem({
             variant="ghost"
             className="text-destructive hover:bg-destructive/10"
             onClick={() => {
-              if (window.confirm("Cancel this appointment?")) onStatus(a, "cancelled");
+              if (window.confirm(t("apptCancelConfirm"))) onStatus(a, "cancelled");
             }}
           >
-            Cancel
+            {t("apptCancel")}
           </Button>
         )}
         {onEdit && !["completed", "cancelled", "no_show"].includes(a.status) && (
           <Button size="sm" variant="ghost" onClick={() => onEdit(a)}>
-            Edit
+            {t("apptEdit")}
           </Button>
         )}
       </div>

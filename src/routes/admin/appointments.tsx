@@ -33,6 +33,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin/appointments")({
   component: AppointmentsPage,
@@ -56,6 +57,7 @@ function AppointmentsPage() {
 
 function AppointmentsInner() {
   const { state } = useAdminAuth();
+  const { t } = useI18n();
   const actorId = state.status === "signed_in" ? state.session.user.id : null;
 
   const [view, setView] = useState<"day" | "week" | "month">("day");
@@ -118,7 +120,7 @@ function AppointmentsInner() {
     const { data, error } = await q;
     setLoading(false);
     if (error) {
-      toast.error("Failed to load appointments");
+      toast.error(t("apptLoadFail"));
       return;
     }
     setRows((data as unknown as AppointmentRow[]) ?? []);
@@ -159,7 +161,7 @@ function AppointmentsInner() {
       })
       .eq("id", a.id);
     if (error) {
-      toast.error("Update failed");
+      toast.error(t("apptUpdateFail"));
       return;
     }
     await supabase.from("appointment_status_log").insert({
@@ -220,7 +222,7 @@ function AppointmentsInner() {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Appointments</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("adminAppointments")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -235,7 +237,7 @@ function AppointmentsInner() {
                     : "text-muted-foreground hover:bg-muted"
                 }`}
               >
-                {v}
+                {t(v === "day" ? "apptDay" : v === "week" ? "apptWeek" : "apptMonth")}
               </button>
             ))}
           </div>
@@ -243,13 +245,13 @@ function AppointmentsInner() {
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="sm" onClick={() => setCursor(todayYmd())}>
-            Today
+            {t("apptToday")}
           </Button>
           <Button variant="outline" size="icon" onClick={() => shift(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button onClick={() => setCreateOpen(true)} className="bg-deep text-deep-foreground">
-            <Plus className="me-1 h-4 w-4" /> New
+            <Plus className="me-1 h-4 w-4" /> {t("apptNew")}
           </Button>
         </div>
       </div>
@@ -261,16 +263,16 @@ function AppointmentsInner() {
           <Input
             value={filterQ}
             onChange={(e) => setFilterQ(e.target.value)}
-            placeholder="Search patient…"
+            placeholder={t("apptSearchPatient")}
             className="w-48 ps-9"
           />
         </div>
         <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-36">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder={t("apptStatus")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="all">{t("apptAllStatuses")}</SelectItem>
             {(Object.keys(STATUS_META) as AppointmentStatus[]).map((s) => (
               <SelectItem key={s} value={s}>
                 {STATUS_META[s].label}
@@ -280,10 +282,10 @@ function AppointmentsInner() {
         </Select>
         <Select value={filterService} onValueChange={setFilterService}>
           <SelectTrigger className="w-44">
-            <SelectValue placeholder="Service" />
+            <SelectValue placeholder={t("apptService")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All services</SelectItem>
+            <SelectItem value="all">{t("apptAllServices")}</SelectItem>
             {services.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.name_ar ?? s.name_en}
@@ -294,10 +296,10 @@ function AppointmentsInner() {
         {dentists.length > 1 && (
           <Select value={filterDentist} onValueChange={setFilterDentist}>
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="Dentist" />
+              <SelectValue placeholder={t("apptDentist")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All dentists</SelectItem>
+              <SelectItem value="all">{t("apptAllDentists")}</SelectItem>
               {dentists.map((d) => (
                 <SelectItem key={d.id} value={d.id}>
                   {d.name}
@@ -385,11 +387,13 @@ function AppointmentsInner() {
                       </span>
                     )}
                   </h2>
-                  <span className="text-xs text-muted-foreground">{list.length} booked</span>
+                  <span className="text-xs text-muted-foreground">
+                    {list.length} {t("apptBookedCount")}
+                  </span>
                 </header>
                 {list.length === 0 ? (
                   <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                    No appointments
+                    {t("apptNoAppointments")}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
@@ -441,6 +445,7 @@ function CreateAppointmentDialog({
   defaultDate: string;
   onCreated: () => void;
 }) {
+  const { t } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [patientQuery, setPatientQuery] = useState("");
   const [patientResults, setPatientResults] = useState<Patient[]>([]);
@@ -538,7 +543,7 @@ function CreateAppointmentDialog({
     const start = cairoToUtc(date, startTime);
     const end = cairoToUtc(date, endTime);
     if (!startTime || !endTime || end <= start) {
-      setError("Pick a valid start time and an end time after it.");
+      setError(t("apptInvalidTime"));
       setSaving(false);
       return;
     }
@@ -560,9 +565,7 @@ function CreateAppointmentDialog({
     setSaving(false);
     if (aErr || !created) {
       setError(
-        (aErr as { code?: string })?.code === "23P01"
-          ? "That time overlaps an existing appointment."
-          : "Could not create appointment.",
+        (aErr as { code?: string })?.code === "23P01" ? t("apptOverlap") : t("apptCreateFail"),
       );
       return;
     }
@@ -598,7 +601,7 @@ function CreateAppointmentDialog({
       // Non-fatal: notifications may be blocked by the browser.
     }
 
-    toast.success("Appointment created");
+    toast.success(t("apptCreated"));
     onOpenChange(false);
     onCreated();
   }
@@ -607,7 +610,7 @@ function CreateAppointmentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New appointment</DialogTitle>
+          <DialogTitle>{t("adminNewAppointment")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -619,21 +622,21 @@ function CreateAppointmentDialog({
                 onClick={() => setIsNewPatient(true)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${isNewPatient ? "bg-deep text-deep-foreground" : "bg-muted text-muted-foreground"}`}
               >
-                New patient
+                {t("apptNewPatient")}
               </button>
               <button
                 type="button"
                 onClick={() => setIsNewPatient(false)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${!isNewPatient ? "bg-deep text-deep-foreground" : "bg-muted text-muted-foreground"}`}
               >
-                Existing patient
+                {t("apptExistingPatient")}
               </button>
             </div>
 
             {isNewPatient ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label className="mb-1 block text-xs">Full name</Label>
+                  <Label className="mb-1 block text-xs">{t("apptFullName")}</Label>
                   <Input
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
@@ -641,7 +644,7 @@ function CreateAppointmentDialog({
                   />
                 </div>
                 <div>
-                  <Label className="mb-1 block text-xs">Phone</Label>
+                  <Label className="mb-1 block text-xs">{t("apptPhone")}</Label>
                   <Input
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
@@ -660,7 +663,7 @@ function CreateAppointmentDialog({
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setPatient(null)}>
-                  Change
+                  {t("apptChange")}
                 </Button>
               </div>
             ) : (
@@ -669,7 +672,7 @@ function CreateAppointmentDialog({
                 <Input
                   value={patientQuery}
                   onChange={(e) => setPatientQuery(e.target.value)}
-                  placeholder="Search by name or phone…"
+                  placeholder={t("apptSearchByNamePhone")}
                   className={`${inputCls} ps-9`}
                 />
                 {patientResults.length > 0 && (
@@ -699,10 +702,10 @@ function CreateAppointmentDialog({
 
           {/* Service */}
           <div>
-            <Label className="mb-1 block text-xs">Service</Label>
+            <Label className="mb-1 block text-xs">{t("adminService")}</Label>
             <Select value={serviceId} onValueChange={setServiceId}>
               <SelectTrigger className={inputCls}>
-                <SelectValue placeholder="Select service" />
+                <SelectValue placeholder={t("apptSelectService")} />
               </SelectTrigger>
               <SelectContent>
                 {services.map((s) => (
@@ -716,7 +719,7 @@ function CreateAppointmentDialog({
 
           {/* Date + time */}
           <div>
-            <Label className="mb-1 block text-xs">Date</Label>
+            <Label className="mb-1 block text-xs">{t("adminDate")}</Label>
             <Input
               type="date"
               value={date}
@@ -727,7 +730,7 @@ function CreateAppointmentDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label className="mb-1 block text-xs">Start time</Label>
+              <Label className="mb-1 block text-xs">{t("adminStartTime")}</Label>
               <Input
                 type="time"
                 value={startTime}
@@ -736,7 +739,7 @@ function CreateAppointmentDialog({
               />
             </div>
             <div>
-              <Label className="mb-1 block text-xs">End time</Label>
+              <Label className="mb-1 block text-xs">{t("adminEndTime")}</Label>
               <Input
                 type="time"
                 value={endTime}
@@ -747,7 +750,7 @@ function CreateAppointmentDialog({
           </div>
 
           <div>
-            <Label className="mb-1 block text-xs">Notes (internal)</Label>
+            <Label className="mb-1 block text-xs">{t("adminNotes")}</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -765,7 +768,7 @@ function CreateAppointmentDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Create appointment"}
+            {saving ? t("apptSaving") : t("adminCreateAppointment")}
           </Button>
         </div>
       </DialogContent>
@@ -785,6 +788,7 @@ function EditAppointmentDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState(appointment.service_id ?? "");
   const [date, setDate] = useState(() => cairoParts(appointment.starts_at).ymd);
@@ -812,7 +816,7 @@ function EditAppointmentDialog({
     const start = cairoToUtc(date, startTime);
     const end = cairoToUtc(date, endTime);
     if (!startTime || !endTime || end <= start) {
-      setError("Pick a valid start time and an end time after it.");
+      setError(t("apptInvalidTime"));
       setSaving(false);
       return;
     }
@@ -829,11 +833,7 @@ function EditAppointmentDialog({
       .eq("id", appointment.id);
     setSaving(false);
     if (aErr) {
-      setError(
-        aErr.code === "23P01"
-          ? "That time overlaps an existing appointment."
-          : "Could not update appointment.",
-      );
+      setError(aErr.code === "23P01" ? t("apptOverlap") : t("apptUpdateFail2"));
       return;
     }
 
@@ -868,7 +868,7 @@ function EditAppointmentDialog({
       // Non-fatal: notifications may be blocked by the browser.
     }
 
-    toast.success("Appointment updated");
+    toast.success(t("apptUpdated"));
     onClose();
     onSaved();
   }
@@ -877,13 +877,13 @@ function EditAppointmentDialog({
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Edit appointment</DialogTitle>
+          <DialogTitle>{t("adminEditAppointment")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5">
             <p className="text-sm font-medium text-foreground">
-              {appointment.patients?.full_name ?? "Unknown patient"}
+              {appointment.patients?.full_name ?? t("apptUnknownPatient")}
             </p>
             <p className="text-xs text-muted-foreground" dir="ltr">
               {appointment.patients?.phone}
@@ -894,10 +894,10 @@ function EditAppointmentDialog({
           </div>
 
           <div>
-            <Label className="mb-1 block text-xs">Service</Label>
+            <Label className="mb-1 block text-xs">{t("adminService")}</Label>
             <Select value={serviceId} onValueChange={setServiceId}>
               <SelectTrigger className={inputCls}>
-                <SelectValue placeholder="Select service" />
+                <SelectValue placeholder={t("apptSelectService")} />
               </SelectTrigger>
               <SelectContent>
                 {services.map((s) => (
@@ -910,7 +910,7 @@ function EditAppointmentDialog({
           </div>
 
           <div>
-            <Label className="mb-1 block text-xs">Date</Label>
+            <Label className="mb-1 block text-xs">{t("adminDate")}</Label>
             <Input
               type="date"
               value={date}
@@ -921,7 +921,7 @@ function EditAppointmentDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label className="mb-1 block text-xs">Start time</Label>
+              <Label className="mb-1 block text-xs">{t("adminStartTime")}</Label>
               <Input
                 type="time"
                 value={startTime}
@@ -930,7 +930,7 @@ function EditAppointmentDialog({
               />
             </div>
             <div>
-              <Label className="mb-1 block text-xs">End time</Label>
+              <Label className="mb-1 block text-xs">{t("adminEndTime")}</Label>
               <Input
                 type="time"
                 value={endTime}
@@ -941,7 +941,7 @@ function EditAppointmentDialog({
           </div>
 
           <div>
-            <Label className="mb-1 block text-xs">Notes (internal)</Label>
+            <Label className="mb-1 block text-xs">{t("adminNotes")}</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -959,7 +959,7 @@ function EditAppointmentDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? t("apptSaving") : t("adminSaveChanges")}
           </Button>
         </div>
       </DialogContent>

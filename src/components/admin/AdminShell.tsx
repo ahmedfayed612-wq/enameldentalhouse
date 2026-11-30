@@ -1,37 +1,27 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  CalendarDays,
-  ClipboardList,
-  Hourglass,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Receipt,
-  Settings,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+import { CalendarDays, ClipboardList, Globe, Hourglass, LayoutDashboard, LogOut, Menu, Receipt, Settings, Users, Wallet, X } from "lucide-react";
 import { useAdminAuth, useAdminRole } from "@/lib/admin/auth";
 import { ROLE_LABELS } from "@/lib/admin/types";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: "/admin", label: "Overview", icon: LayoutDashboard, soon: false },
-  { to: "/admin/waiting-room", label: "Waiting Room", icon: Hourglass, soon: false },
-  { to: "/admin/appointments", label: "Appointments", icon: CalendarDays, soon: false },
-  { to: "/admin/patients", label: "Patients", icon: Users, soon: false },
-  { to: "/admin/billing", label: "Billing", icon: Receipt, soon: false },
-  { to: "/admin/expenses", label: "Expenses", icon: Wallet, soon: false },
-  { to: "/admin/reports", label: "Reports", icon: ClipboardList, soon: false },
-  { to: "/admin/settings", label: "Settings", icon: Settings, soon: false },
+  { to: "/admin", label: "adminOverview", icon: LayoutDashboard, soon: false },
+  { to: "/admin/waiting-room", label: "adminWaitingRoom", icon: Hourglass, soon: false },
+  { to: "/admin/appointments", label: "adminAppointments", icon: CalendarDays, soon: false },
+  { to: "/admin/patients", label: "adminPatients", icon: Users, soon: false },
+  { to: "/admin/billing", label: "adminBilling", icon: Receipt, soon: false },
+  { to: "/admin/expenses", label: "adminExpenses", icon: Wallet, soon: false },
+  { to: "/admin/reports", label: "adminReports", icon: ClipboardList, soon: false },
+  { to: "/admin/settings", label: "adminSettings", icon: Settings, soon: false },
 ] as const;
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { state, signOut } = useAdminAuth();
   const role = useAdminRole();
   const navigate = useNavigate();
+  const { lang, setLang, t, dir } = useI18n();
   const [open, setOpen] = useState(false);
 
   const profile = state.status === "signed_in" ? state.profile : null;
@@ -62,7 +52,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               title="Coming in a later phase"
             >
               <Icon className="h-4.5 w-4.5" />
-              {label}
+              {t(label)}
               <span className="ms-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
                 soon
               </span>
@@ -81,7 +71,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               activeOptions={{ exact: to === "/admin" }}
             >
               <Icon className="h-4.5 w-4.5" />
-              {label}
+              {t(label)}
             </Link>
           ),
         )}
@@ -138,7 +128,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <p className="text-sm font-semibold text-foreground">Enamel Dental House</p>
+          <p className="text-sm font-semibold text-foreground">{t("adminTitle")}</p>
+          <button
+            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            aria-label="Switch language"
+            title={lang === "ar" ? "Switch to English" : "Switch to Arabic"}
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium border border-input transition-colors hover:bg-muted"
+          >
+            <Globe className={`h-3.5 w-3.5 ${dir === "rtl" ? "rotate-180" : ""}`} />
+            <span className="ml-1">{lang.toUpperCase()}</span>
+          </button>
           <span className="ms-auto rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-deep">
             Admin
           </span>

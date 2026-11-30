@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin/patients")({
   component: PatientsPage,
@@ -63,6 +64,7 @@ function PatientsPage() {
 }
 
 function PatientsInner() {
+  const { t } = useI18n();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
@@ -86,7 +88,7 @@ function PatientsInner() {
     const { data, error } = await query;
     setLoading(false);
     if (error) {
-      toast.error("Failed to load patients");
+      toast.error(t("patientsLoadFail"));
       return;
     }
     setPatients((data as Patient[]) ?? []);
@@ -123,11 +125,13 @@ function PatientsInner() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Patients</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{patients.length} records</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("adminPatients")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {patients.length} {t("patientsRecords")}
+          </p>
         </div>
         <Button onClick={() => setCreateOpen(true)} className="bg-deep text-deep-foreground">
-          <UserPlus className="me-1 h-4 w-4" /> New patient
+          <UserPlus className="me-1 h-4 w-4" /> {t("apptNewPatient")}
         </Button>
       </div>
 
@@ -136,7 +140,7 @@ function PatientsInner() {
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name, phone or email…"
+          placeholder={t("patientsSearchPh")}
           className="ps-9"
         />
       </div>
@@ -149,7 +153,9 @@ function PatientsInner() {
             ))}
           </div>
         ) : patients.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">No patients found.</p>
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+            {t("patientsNone")}
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {patients.map((p) => (
@@ -188,21 +194,21 @@ function PatientsInner() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <p className="text-xs text-muted-foreground">Phone</p>
+                  <p className="text-xs text-muted-foreground">{t("adminPhone")}</p>
                   <p className="font-medium" dir="ltr">
                     {selected.phone ?? "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Email</p>
+                  <p className="text-xs text-muted-foreground">{t("adminEmail")}</p>
                   <p className="font-medium">{selected.email ?? "—"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Patient no.</p>
+                  <p className="text-xs text-muted-foreground">{t("adminPatientNo")}</p>
                   <p className="font-medium">#{String(selected.patient_no).padStart(4, "0")}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Registered</p>
+                  <p className="text-xs text-muted-foreground">{t("adminRegistered")}</p>
                   <p className="font-medium">
                     {new Date(selected.created_at).toLocaleDateString("en-GB")}
                   </p>
@@ -212,9 +218,11 @@ function PatientsInner() {
               <TreatmentPlans patientId={selected.id} />
 
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-foreground">Recent appointments</h3>
+                <h3 className="mb-2 text-sm font-semibold text-foreground">
+                  {t("adminRecentAppointments")}
+                </h3>
                 {detail.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No appointments yet.</p>
+                  <p className="text-xs text-muted-foreground">{t("adminNoAppointments")}</p>
                 ) : (
                   <ul className="divide-y divide-border rounded-xl border border-border">
                     {detail.map((a) => (
@@ -223,7 +231,9 @@ function PatientsInner() {
                         className="flex items-center justify-between px-3 py-2 text-sm"
                       >
                         <span className="text-foreground">
-                          {a.services ? (a.services.name_ar ?? a.services.name_en) : "Appointment"}
+                          {a.services
+                            ? (a.services.name_ar ?? a.services.name_en)
+                            : t("apptService")}
                         </span>
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
                           {fmtTime12(a.starts_at)}
@@ -240,9 +250,11 @@ function PatientsInner() {
               </div>
 
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-foreground">Visit notes</h3>
+                <h3 className="mb-2 text-sm font-semibold text-foreground">
+                  {t("adminVisitNotes")}
+                </h3>
                 {noteHistory.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No visit notes yet.</p>
+                  <p className="text-xs text-muted-foreground">{t("adminNoVisitNotes")}</p>
                 ) : (
                   <ul className="divide-y divide-border rounded-xl border border-border">
                     {noteHistory.map((n) => (
@@ -286,6 +298,7 @@ function CreatePatientDialog({
   onOpenChange: (v: boolean) => void;
   onCreated: () => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -304,7 +317,7 @@ function CreatePatientDialog({
   async function submit() {
     if (!supabase) return;
     if (name.trim().length < 2) {
-      setError("Enter the patient's full name.");
+      setError(t("patientsNameRequired"));
       return;
     }
     setSaving(true);
@@ -315,10 +328,10 @@ function CreatePatientDialog({
     });
     setSaving(false);
     if (pErr) {
-      setError("Could not create patient.");
+      setError(t("patientsCreateFail"));
       return;
     }
-    toast.success("Patient created");
+    toast.success(t("patientsCreated"));
     onCreated();
   }
 
@@ -326,15 +339,15 @@ function CreatePatientDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New patient</DialogTitle>
+          <DialogTitle>{t("apptNewPatient")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label className="mb-1 block text-xs">Full name</Label>
+            <Label className="mb-1 block text-xs">{t("apptFullName")}</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Phone</Label>
+            <Label className="mb-1 block text-xs">{t("apptPhone")}</Label>
             <Input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -344,7 +357,7 @@ function CreatePatientDialog({
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Email (optional)</Label>
+            <Label className="mb-1 block text-xs">{t("patientsEmailOptional")}</Label>
             <Input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -361,7 +374,7 @@ function CreatePatientDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Create patient"}
+            {saving ? t("apptSaving") : t("patientsCreate")}
           </Button>
         </div>
       </DialogContent>
@@ -377,6 +390,7 @@ const ITEM_STATUS_CLS: Record<PlanItem["status"], string> = {
 };
 
 function TreatmentPlans({ patientId }: { patientId: string }) {
+  const { t } = useI18n();
   const [plans, setPlans] = useState<(TreatmentPlan & { items: PlanItem[] })[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [adding, setAdding] = useState(false);
@@ -418,7 +432,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
       .from("treatment_plans")
       .insert({ patient_id: patientId, title: newTitle.trim(), status: "active" });
     if (error) {
-      toast.error("Could not create plan");
+      toast.error(t("patientsPlanFail"));
       return;
     }
     setNewTitle("");
@@ -438,7 +452,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
       sort_order: 999,
     });
     if (error) {
-      toast.error("Could not add item");
+      toast.error(t("patientsItemFail"));
       return;
     }
     setItemDraft((m) => ({ ...m, [planId]: { desc: "", tooth: "", price: "" } }));
@@ -463,10 +477,10 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">Treatment plans</h3>
+        <h3 className="text-sm font-semibold text-foreground">{t("adminTreatmentPlans")}</h3>
         {!adding && (
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            + Plan
+            + {t("patientsPlanAdd")}
           </Button>
         )}
       </div>
@@ -476,17 +490,17 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
           <Input
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Plan title, e.g. Full mouth rehab"
+            placeholder={t("patientsAddPlanPh")}
             className={inputCls}
           />
           <Button size="sm" onClick={createPlan} className="bg-deep text-deep-foreground">
-            Add
+            {t("patientsPlanAdd")}
           </Button>
         </div>
       )}
 
       {plans.length === 0 && !adding && (
-        <p className="text-xs text-muted-foreground">No treatment plans yet.</p>
+        <p className="text-xs text-muted-foreground">{t("patientsNoPlans")}</p>
       )}
 
       <div className="space-y-3">
@@ -512,7 +526,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm text-foreground">{it.description}</p>
                       <p className="text-xs text-muted-foreground">
-                        {it.tooth ? `Tooth ${it.tooth}` : ""}
+                        {it.tooth ? `${t("patientsToothPh")} ${it.tooth}` : ""}
                         {it.estimated_price != null ? ` · ${fmtEgp(it.estimated_price)}` : ""}
                       </p>
                     </div>
@@ -529,7 +543,9 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                   </li>
                 ))}
                 {p.items.length === 0 && (
-                  <li className="px-3 py-2 text-xs text-muted-foreground">No items yet.</li>
+                  <li className="px-3 py-2 text-xs text-muted-foreground">
+                    {t("patientsNoItems")}
+                  </li>
                 )}
               </ul>
               <div className="flex gap-2 border-t border-border p-2">
@@ -541,7 +557,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                       [p.id]: { ...draft, desc: e.target.value },
                     }))
                   }
-                  placeholder="Add item…"
+                  placeholder={t("patientsAddItemPh")}
                   className="h-9 flex-1 text-xs"
                 />
                 <Input
@@ -549,7 +565,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                   onChange={(e) =>
                     setItemDraft((m) => ({ ...m, [p.id]: { ...draft, tooth: e.target.value } }))
                   }
-                  placeholder="Tooth #"
+                  placeholder={t("patientsToothPh")}
                   className="h-9 w-16 text-xs"
                   dir="ltr"
                 />

@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { AdminAuthProvider } from "@/lib/admin/auth";
+import { I18nProvider } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLayout,
@@ -7,8 +8,10 @@ export const Route = createFileRoute("/admin")({
 
 function AdminLayout() {
   return (
-    <AdminAuthProvider>
-      <Outlet />
-    </AdminAuthProvider>
+    <I18nProvider>
+      <AdminAuthProvider>
+        <Outlet />
+      </AdminAuthProvider>
+    </I18nProvider>
   );
 }
