@@ -1,6 +1,10 @@
 import { useI18n } from "@/lib/i18n";
 import { GraduationCap, BadgeCheck, Award } from "lucide-react";
-import drPhoto from "@/assets/dr-mohamed-ibrahim.jpeg.asset.json";
+// Import the file itself so Vite emits it into dist/client/assets. The
+// `.asset.json` wrapper points at Lovable's preview CDN (/__l5e/...), which
+// does not exist on a real host.
+// Photo served from the public folder for production.
+const drPhoto = "/dr-mohamed-ibrahim.jpeg";
 
 export function Doctor() {
   const { t } = useI18n();
@@ -20,7 +24,7 @@ export function Doctor() {
           />
           <div className="card-soft aspect-[4/5] overflow-hidden p-0">
             <img
-              src={drPhoto.url}
+              src={drPhoto}
               alt={t("doctorName")}
               loading="lazy"
               className="h-full w-full object-cover object-top"

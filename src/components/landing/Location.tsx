@@ -1,10 +1,22 @@
 import { useI18n } from "@/lib/i18n";
-import { MapPin, Clock, Phone, MessageCircle } from "lucide-react";
+import { MapPin, Clock, Phone, MessageCircle, ExternalLink } from "lucide-react";
 
 const WA_LINK = "https://wa.me/201000268550";
 
+// Clinic location (Medical Destination Mall, 9th district, Abbas El Akkad St).
+// Resolved once from the Google listing's plus code (8G2H6F84+G6G) so the
+// embed no longer depends on a place_id lookup, which now requires an API key.
+const LAT = 30.2163;
+const LNG = 31.4556;
+
+const MAPS_LINK = "https://www.google.com/maps/place/?q=place_id:ChIJoTgIQEAbWBQR_1Vma-gl1kA";
+
+function mapSrc(lang: "ar" | "en") {
+  return `https://www.google.com/maps?q=${LAT},${LNG}&hl=${lang}&z=17&output=embed`;
+}
+
 export function Location() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <section id="contact" className="section-pad bg-mint/30">
       <div className="container-page grid gap-8 md:grid-cols-[1fr_1fr]">
@@ -33,15 +45,26 @@ export function Location() {
           </a>
         </div>
 
-        <div id="google-map-embed" className="card-soft min-h-[280px] overflow-hidden p-0">
-          <iframe
-            title="Enamel Dental House location"
-            src="https://www.google.com/maps?q=place_id:ChIJoTgIQEAbWBQR_1Vma-gl1kA&hl=ar&z=16&output=embed"
-            className="h-full min-h-[280px] w-full border-0"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            allowFullScreen
-          />
+        <div className="flex flex-col gap-3">
+          <div id="google-map-embed" className="card-soft min-h-[280px] overflow-hidden p-0">
+            <iframe
+              title={t("locTitle")}
+              src={mapSrc(lang)}
+              className="h-full min-h-[280px] w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </div>
+          <a
+            href={MAPS_LINK}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 self-start text-sm font-medium text-primary hover:underline"
+          >
+            <ExternalLink className="h-4 w-4" />
+            {t("mapOpen")}
+          </a>
         </div>
       </div>
     </section>
