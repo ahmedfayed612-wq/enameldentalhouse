@@ -9,13 +9,15 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
     server: { entry: "server" },
-    // Build as a client-only Single Page Application. The previous SSR/Vercel
-    // serverless bundle cannot run on Hostinger (it produced a 403 because there
-    // was no index.html at the web root). SPA mode emits a plain static site
-    // (index.html + /assets) that can be uploaded to any web host.
-    spa: { enabled: true },
+    // Do NOT use SPA mode: its prerender step starts an HTTP server and crawls
+    // it, which fails on build environments that block loopback servers
+    // (Hostinger: ECONNREFUSED on 127.0.0.1:<random port>).
+    //
+    // Instead, the client + server bundles are built normally and
+    // scripts/postbuild-static.mjs renders "/" in-process from the server
+    // bundle, writing a plain static index.html. No server is started.
+    prerender: { enabled: false },
   },
   // Disable the Nitro deploy plugin: no server runtime is needed for a static
   // SPA build, and we don't want a platform-specific bundle.

@@ -40,6 +40,22 @@ node server.mjs   # PORT is provided by Hostinger
 > `index.html`. Uploading that to `public_html` is what caused the **403
 > Forbidden** — there was no index document for the server to serve.
 
+### Why prerendering is disabled
+
+TanStack Start's prerender/SPA crawl starts a temporary HTTP server on
+`127.0.0.1:<random port>` and fetches it. Build environments that block loopback
+connections (Hostinger's builder does) fail with:
+
+```
+ECONNREFUSED 127.0.0.1:36799
+ → Failed to build the application
+```
+
+So `vite.config.ts` sets `tanstackStart.prerender.enabled: false`, and
+`scripts/postbuild-static.mjs` renders `/` **in-process** by importing
+`dist/server/server.js` and calling its `fetch()` handler. No socket is opened.
+That produces `dist/client/index.html` plus `.htaccess`.
+
 ## 1. Build
 
 ```bash
