@@ -105,6 +105,15 @@ function collectVideos(): VideoStory[] {
   return sortById(stories);
 }
 
-export const caseLooks: CaseLook[] = collectPairs();
+// Use uploaded carousel images as both before and after (no edits)
+const CAROUSEL_FILES = import.meta.glob<string>(
+  "../assets/carousel*.jpg",
+  { eager: true, query: "?url", import: "default" },
+);
+export const caseLooks: CaseLook[] = Object.values(CAROUSEL_FILES).map((url, i) => ({
+  id: i + 1,
+  before: url,
+  after: url,
+}));
 
 export const videoStories: VideoStory[] = collectVideos();
