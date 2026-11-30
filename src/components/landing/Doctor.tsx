@@ -27,7 +27,7 @@ export function Doctor() {
               src={drPhoto}
               alt={t("doctorName")}
               loading="lazy"
-              className="h-full w-full object-cover object-top"
+              className="max-w-full h-auto"
             />
           </div>
         </div>
