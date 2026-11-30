@@ -4,6 +4,38 @@ This project now builds as a **client-side single-page app (SPA)**. The build
 output is plain static files (`index.html` + `assets/`), so it works on any
 Hostinger plan: shared hosting, Cloud, or VPS.
 
+## hPanel Git Deployments (recommended)
+
+If you deploy from the connected Git repo via **hPanel → Websites → Deployments**,
+use these settings. Hostinger's Node runtime is fine — a **static** site is
+chosen by leaving the Entry file empty (no Node server runs).
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | `Other` |
+| Branch | `main` |
+| Node version | `22.x` |
+| Runtime | `Node.js` |
+| Root directory | `/` |
+| Build command | `npm run build` |
+| Package manager | `npm` |
+| Output directory | `dist/client` |
+| Entry file | **empty** (delete any existing value) |
+
+The old `.vercel/output` + `__server.func/index.mjs` values are from the previous
+Vercel build and cause a **503** because those files no longer exist.
+
+### Fallback: run the bundled static server
+
+If your plan will not accept an empty Entry file, point it at `server.mjs`
+(relative to the root directory) and keep the rest of the settings above. That
+file serves `dist/client` with SPA fallback, and the output directory is ignored
+once an entry file is set for the `Other` preset.
+
+```bash
+node server.mjs   # PORT is provided by Hostinger
+```
+
 > The old build produced a Vercel serverless bundle (`.vercel/output`) with no
 > `index.html`. Uploading that to `public_html` is what caused the **403
 > Forbidden** — there was no index document for the server to serve.
