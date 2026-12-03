@@ -13,6 +13,10 @@ import "../lib/fonts";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
+// Google Tag Manager (GTM-5FRDVQQV) is injected into the built index.html by
+// scripts/postbuild-static.mjs, directly after <head> / <body>, so the tag is
+// present on every route of the static SPA. See GTM_ID there.
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

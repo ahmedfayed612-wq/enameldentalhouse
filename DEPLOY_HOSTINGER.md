@@ -150,6 +150,19 @@ The old `?q=place_id:…` embed no longer renders without an API key.
 For a fully custom embed, paste the URL from Google Maps → *Share → Embed a map*
 into `MAP_EMBED_SRC` instead.
 
+## 8. Analytics (Google Tag Manager)
+
+`GTM-5FRDVQQV` is injected by `scripts/postbuild-static.mjs` directly after
+`<head>` (plus the `<noscript>` fallback after `<body>`) in the generated
+`dist/client/index.html`. Because that one file serves every SPA route, the tag
+is on every page — including `/admin/*`, which you may want to exclude with a
+GTM trigger condition if staff traffic should not appear in GA4.
+
+The injection only happens during `npm run build`, so the tag is not present in
+`npm run dev` or pre-deploy previews. GA4's "page changes based on browser
+history events" option must be enabled in the GTM container for client-side
+navigations to be counted.
+
 ## Optional: host-specific build output
 
 If a host asks for a "publish directory", use **`dist/client`**.

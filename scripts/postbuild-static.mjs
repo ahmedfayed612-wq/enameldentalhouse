@@ -31,6 +31,23 @@ async function renderIndex() {
   throw new Error("No server bundle, shell, or index.html found in dist/");
 }
 
+// Google Tag Manager container for enameldentalhouse.com. The tag must be on
+// every page, so it is injected into the single static index.html shell that
+// serves every SPA route. Placed directly after <head> (script) and <body>
+// (noscript fallback) as Google's snippet requires.
+const GTM_ID = "GTM-5FRDVQQV";
+
+const GTM_HEAD = `<script>window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');</script>`;
+
+const GTM_BODY = `<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_ID}" height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>`;
+
+function injectGtm(source) {
+  if (source.includes(GTM_ID)) return source;
+  return source
+    .replace(/<head(\s[^>]*)?>/i, (tag) => `${tag}${GTM_HEAD}`)
+    .replace(/<body(\s[^>]*)?>/i, (tag) => `${tag}${GTM_BODY}`);
+}
+
 let html;
 try {
   html = await renderIndex();
@@ -39,6 +56,7 @@ try {
   process.exit(1);
 }
 
+html = injectGtm(html);
 writeFileSync(indexFile, html, "utf8");
 
 const htaccess = `# Static SPA hosting (Hostinger / Apache / LiteSpeed)
