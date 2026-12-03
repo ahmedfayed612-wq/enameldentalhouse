@@ -105,17 +105,50 @@ Vite inlines `VITE_*` variables at build time from `.env`. That file is tracked
 in this repo, so the Supabase URL/anon key are baked into the build. If you
 rotate them, update `.env` and rebuild.
 
-## 5. Google reviews
+## 5. Clinic media (photos & videos)
 
-The reviews section calls the Google Places API (New) directly from the
-browser. The browser API key must:
+Never reference `/__l5e/...` URLs in code — those are Lovable's sandbox asset
+paths and return 404 on a real host. Files are imported from `src/assets` (or
+served from `public/`) so Vite emits them into `dist/client/assets`.
 
-1. Have **Places API (New)** enabled in Google Cloud.
-2. Allow your deployed origin as an HTTP referrer, e.g.
-   `https://enameldentalhouse.com/*`.
+| Content | How to add it |
+| --- | --- |
+| Before/after carousel | Drop `carousel6.jpg` (jpg/jpeg/png/webp) into `src/assets`. Each image is one finished composition; order follows the number. |
+| Video testimonial | Drop `testimonial2.mp4` into `src/assets` (+ optional `testimonial2-poster.jpg`), then add a caption to `CAPTIONS` in `src/components/landing/VideoTestimonials.tsx`. |
+| Doctor photo | Replace `public/dr-mohamed-ibrahim.jpeg` (square works best). |
 
-If the key is restricted, the section shows a graceful "couldn't load reviews"
-message; the rest of the site is unaffected.
+`src/lib/media.ts` discovers carousel and testimonial files automatically, so
+adding a file is enough — no code changes needed for carousel images.
+
+## 6. Google reviews
+
+The reviews section calls the Google Places API (New) directly from the browser.
+The key needs:
+
+1. **Places API (New)** enabled on its Google Cloud project (billing on).
+2. An **HTTP referrer** restriction that allows the deployed origin, e.g.
+   `https://enameldentalhouse.com/*` and `https://www.enameldentalhouse.com/*`.
+3. `Places API (New)` allowed in the key's *API restrictions*.
+
+The Lovable connector key currently returns `403 PERMISSION_DENIED` because the
+API is not enabled on its project. To use your own key, set it in `.env`:
+
+```bash
+VITE_GOOGLE_PLACES_API_KEY="AIza…"
+```
+
+and rebuild. When the key is unavailable the section shows a "read reviews on
+Google" link, so the page never looks broken.
+
+## 7. Google Maps embed
+
+The map is a keyless Google Maps embed centred on the clinic's coordinates
+(`30.2163, 31.4556`, resolved from the listing's plus code `8G2H6F84+G6G`). If
+the clinic moves, update `LAT` / `LNG` in `src/components/landing/Location.tsx`.
+The old `?q=place_id:…` embed no longer renders without an API key.
+
+For a fully custom embed, paste the URL from Google Maps → *Share → Embed a map*
+into `MAP_EMBED_SRC` instead.
 
 ## Optional: host-specific build output
 

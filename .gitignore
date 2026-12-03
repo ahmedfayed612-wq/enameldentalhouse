@@ -35,3 +35,6 @@ dist-ssr
 supabase/import/
 .vercel
 .env*
+
+# Local deployment artifacts
+hostinger-site.zip

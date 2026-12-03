@@ -22,7 +22,7 @@ export function Doctor() {
             aria-hidden
             className="absolute inset-0 -z-10 translate-x-4 translate-y-4 rounded-[2rem] bg-primary-soft"
           />
-          <div className="card-soft aspect-[4/5] overflow-hidden p-0">
+          <div className="card-soft aspect-square overflow-hidden p-0">
             <img
               src={drPhoto}
               alt={t("doctorName")}

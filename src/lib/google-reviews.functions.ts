@@ -1,15 +1,19 @@
 // Client-side Google reviews loader (static-host friendly).
 //
-// The site is a pure static build, so there is no server to hold the Lovable
-// connector secret. We call the Google Places API (New) directly from the
-// browser using the public Maps browser key. The key must allow the deployed
-// origin (HTTP referrer restriction) in Google Cloud Console.
+// The site is a pure static build, so there is no server to hold a secret. We
+// call the Google Places API (New) directly from the browser using a public
+// browser key. That key must have:
+//   • Places API (New) enabled on its Google Cloud project
+//   • an HTTP referrer restriction that allows the deployed origin
+//     (e.g. https://enameldentalhouse.com/*)
+//
+// Set VITE_GOOGLE_PLACES_API_KEY to supply a dedicated key. Otherwise the
+// Lovable connector's Maps browser key is used.
 
 const PLACE_ID = "ChIJoTgIQEAbWBQR_1Vma-gl1kA";
 
-const BROWSER_KEY = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as
-  | string
-  | undefined;
+const BROWSER_KEY = (import.meta.env.VITE_GOOGLE_PLACES_API_KEY ??
+  import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY) as string | undefined;
 
 export type GoogleReview = {
   author: string;
@@ -28,11 +32,12 @@ export type GoogleReviewsPayload = {
   error?: string;
 };
 
-let cache: { at: number; data: GoogleReviewsPayload } | null = null;
+const cache = new Map<string, { at: number; data: GoogleReviewsPayload }>();
 const TTL_MS = 60 * 60 * 1000; // 1 hour
 
-export async function getGoogleReviews(): Promise<GoogleReviewsPayload> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.data;
+export async function getGoogleReviews(lang: "ar" | "en" = "ar"): Promise<GoogleReviewsPayload> {
+  const cached = cache.get(lang);
+  if (cached && Date.now() - cached.at < TTL_MS) return cached.data;
 
   if (!BROWSER_KEY) {
     return { rating: null, total: null, reviews: [], url: null, error: "missing_credentials" };
@@ -40,7 +45,7 @@ export async function getGoogleReviews(): Promise<GoogleReviewsPayload> {
 
   try {
     const res = await fetch(
-      `https://places.googleapis.com/v1/places/${PLACE_ID}?languageCode=ar`,
+      `https://places.googleapis.com/v1/places/${PLACE_ID}?languageCode=${lang}`,
       {
         headers: {
           "X-Goog-Api-Key": BROWSER_KEY,
@@ -83,9 +88,11 @@ export async function getGoogleReviews(): Promise<GoogleReviewsPayload> {
       rating: data.rating ?? null,
       total: data.userRatingCount ?? null,
       reviews,
-      url: data.googleMapsUri ?? null,
+      url:
+        data.googleMapsUri ??
+        `https://www.google.com/maps/place/?q=place_id:${PLACE_ID}`,
     };
-    cache = { at: Date.now(), data: payload };
+    cache.set(lang, { at: Date.now(), data: payload });
     return payload;
   } catch (e) {
     console.error("getGoogleReviews failed", e);

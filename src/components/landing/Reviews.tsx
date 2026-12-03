@@ -17,13 +17,14 @@ function Stars({ rating }: { rating: number }) {
 }
 
 export function Reviews() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [data, setData] = useState<GoogleReviewsPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    getGoogleReviews()
+    setLoading(true);
+    getGoogleReviews(lang)
       .then((res) => {
         if (active) setData(res);
       })
@@ -35,7 +36,7 @@ export function Reviews() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]);
 
   const reviews = data?.reviews ?? [];
   const hasError = !loading && (data?.error || reviews.length === 0);
@@ -74,8 +75,16 @@ export function Reviews() {
         )}
 
         {hasError && !loading && (
-          <div className="card-soft mt-10 grid min-h-[160px] place-items-center p-10 text-sm text-muted-foreground">
-            {t("reviewsError")}
+          <div className="card-soft mt-10 flex min-h-[160px] flex-col items-center justify-center gap-4 p-10 text-center text-sm text-muted-foreground">
+            <p>{t("reviewsError")}</p>
+            <a
+              href={`https://www.google.com/maps/place/?q=place_id:ChIJoTgIQEAbWBQR_1Vma-gl1kA`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-deep px-5 py-2.5 text-sm font-medium text-deep-foreground hover:opacity-90"
+            >
+              {t("reviewsViewAll")}
+            </a>
           </div>
         )}
 
