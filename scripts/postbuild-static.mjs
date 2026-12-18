@@ -78,6 +78,10 @@ const htaccess = `# Static SPA hosting (Hostinger / Apache / LiteSpeed)
   <FilesMatch "^index\\.html$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
   </FilesMatch>
+  # Not hashed: must always be fresh so dashboard updates reach every device
+  <FilesMatch "^(admin-sw\\.js|admin\\.webmanifest)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>
 `;
 

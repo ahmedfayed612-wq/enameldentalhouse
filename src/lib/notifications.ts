@@ -61,7 +61,7 @@ export function registerAdminServiceWorker(): Promise<ServiceWorkerRegistration 
   }
   if (!swPromise) {
     swPromise = navigator.serviceWorker
-      .register(SW_URL, { scope: "/" })
+      .register(SW_URL, { scope: "/", updateViaCache: "none" })
       .then(() => navigator.serviceWorker.ready)
       .catch(() => null);
   }
