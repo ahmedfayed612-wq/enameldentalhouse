@@ -6,7 +6,7 @@ export function uiLocale(lang: Lang) {
   return lang === "ar" ? "ar-EG" : "en-GB";
 }
 
-/** Money in EGP: "EGP 1,250" (en) / "١٬٢٥٠ ج.م" (ar). */
+/** Money in EGP as whole pounds: "EGP 1,250" (en) / "١٬٢٥٠ ج.م" (ar). */
 export function fmtMoney(n: number | null | undefined, lang: Lang, decimals: 0 | 2 = 0) {
   const v = Number(n ?? 0);
   const num = v.toLocaleString(uiLocale(lang), {

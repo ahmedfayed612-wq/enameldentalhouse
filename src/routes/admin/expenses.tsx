@@ -55,7 +55,7 @@ function ExpensesPage() {
 function ExpensesInner() {
   const { state } = useAdminAuth();
   const { tr, lang } = useI18n();
-  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang);
   const role: StaffRole | null =
     state.status === "signed_in" ? (state.profile?.role ?? null) : null;
   const canManage = role === "owner" || role === "accountant";

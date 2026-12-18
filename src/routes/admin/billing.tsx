@@ -105,7 +105,7 @@ function BillingPage() {
 function BillingInner() {
   const { state } = useAdminAuth();
   const { tr, lang } = useI18n();
-  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang);
   const role: StaffRole | null =
     state.status === "signed_in" ? (state.profile?.role ?? null) : null;
   const canManage = role === "owner" || role === "accountant";
@@ -478,7 +478,7 @@ function CreateInvoiceDialog({
   onCreated: () => void;
 }) {
   const { tr, lang } = useI18n();
-  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [patientQuery, setPatientQuery] = useState("");
@@ -804,7 +804,7 @@ function RecordPaymentDialog({
   onSaved: () => void;
 }) {
   const { tr, lang } = useI18n();
-  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");

@@ -413,7 +413,7 @@ function SettingsInner() {
                 <Input
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="1"
                   value={s.price ?? ""}
                   disabled={!canEdit}
                   placeholder={tr("Price", "السعر")}
