@@ -1,15 +1,17 @@
 // Enamel Dental House — deliver appointment push notifications.
 //
-// Called by the `appointments_queue_push` trigger (migration 0007) with
-// { event_id }. The event itself is read from the database, so a caller can
-// only ever make an already-queued, not-yet-sent event go out once; this is
+// POST { event_id } — called by the `appointments_queue_push` trigger
+// (migration 0007). The event itself is read from the database, so a caller
+// can only ever make an already-queued, not-yet-sent event go out once; this is
 // why it is deployed without JWT checks:
 //   supabase functions deploy appointment-push --no-verify-jwt
 //
-// Secrets (Supabase → Edge Functions → Secrets):
-//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  — Web Push key pair
-//   VAPID_SUBJECT (optional)             — https:// or mailto: contact
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// GET — returns { publicKey } so dashboards can subscribe.
+//
+// The Web Push (VAPID) key pair is created on first use and stored in
+// public.push_vapid (migration 0008; service role only), so no private key is
+// ever copied by hand. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided
+// by Supabase. Optional secret: VAPID_SUBJECT (https:// or mailto: contact).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -25,11 +27,60 @@ const TITLES: Record<Kind, string> = {
 
 const MAX_AGE_MS = 15 * 60 * 1000; // don't announce stale events
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...CORS },
   });
+
+type Sb = ReturnType<typeof createClient>;
+
+function b64url(bytes: Uint8Array) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** P-256 key pair in the base64url format web-push expects. */
+async function generateVapidKeys() {
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+  const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+  return { publicKey: b64url(raw), privateKey: jwk.d as string };
+}
+
+/** Read the stored key pair, creating it the first time. */
+async function getVapidKeys(sb: Sb) {
+  const read = async () => {
+    const { data } = await sb
+      .from("push_vapid")
+      .select("public_key, private_key")
+      .eq("id", 1)
+      .maybeSingle();
+    const row = data as { public_key: string; private_key: string } | null;
+    return row ? { publicKey: row.public_key, privateKey: row.private_key } : null;
+  };
+  const existing = await read();
+  if (existing) return existing;
+  const fresh = await generateVapidKeys();
+  // If two calls race, the first insert wins and both read the same pair.
+  await sb
+    .from("push_vapid")
+    .upsert(
+      { id: 1, public_key: fresh.publicKey, private_key: fresh.privateKey },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+  return await read();
+}
 
 function whenAr(iso: string) {
   const d = new Date(iso);
@@ -49,21 +100,23 @@ function whenAr(iso: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ error: "method" }, 405);
-
-  const publicKey = Deno.env.get("VAPID_PUBLIC_KEY");
-  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
-  if (!publicKey || !privateKey) return json({ error: "vapid_not_configured" }, 500);
-  webpush.setVapidDetails(
-    Deno.env.get("VAPID_SUBJECT") || "https://enameldentalhouse.com",
-    publicKey,
-    privateKey,
-  );
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST" && req.method !== "GET") return json({ error: "method" }, 405);
 
   const sb = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
+  );
+
+  const keys = await getVapidKeys(sb);
+  if (!keys) return json({ error: "vapid_unavailable" }, 500);
+  if (req.method === "GET") return json({ publicKey: keys.publicKey });
+
+  webpush.setVapidDetails(
+    Deno.env.get("VAPID_SUBJECT") || "https://enameldentalhouse.com",
+    keys.publicKey,
+    keys.privateKey,
   );
 
   let eventId: number | null = null;

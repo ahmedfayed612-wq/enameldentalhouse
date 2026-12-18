@@ -148,6 +148,25 @@ export function pushActiveOnThisDevice() {
   return localStorage.getItem(PUSH_FLAG) === "1";
 }
 
+let publicKeyPromise: Promise<string | null> | null = null;
+
+/** The push service's public key, served by the appointment-push function. */
+function fetchPushPublicKey(): Promise<string | null> {
+  const base = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  if (!base) return Promise.resolve(null);
+  if (!publicKeyPromise) {
+    publicKeyPromise = fetch(`${base.replace(/\/$/, "")}/functions/v1/appointment-push`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { publicKey?: string } | null) => j?.publicKey ?? null)
+      .catch(() => null)
+      .then((k) => {
+        if (!k) publicKeyPromise = null; // retry next time
+        return k;
+      });
+  }
+  return publicKeyPromise;
+}
+
 function urlBase64ToUint8Array(base64: string) {
   const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4))
     .replace(/-/g, "+")
@@ -172,9 +191,9 @@ function b64url(buf: ArrayBuffer | null) {
 export async function enablePush(): Promise<boolean> {
   if (!pushSupported() || Notification.permission !== "granted") return false;
   try {
-    const [{ supabase }, { VAPID_PUBLIC_KEY }] = await Promise.all([
+    const [{ supabase }, VAPID_PUBLIC_KEY] = await Promise.all([
       import("@/lib/supabase"),
-      import("@/lib/push-config"),
+      fetchPushPublicKey(),
     ]);
     if (!supabase || !VAPID_PUBLIC_KEY) return false;
     const reg = await registerAdminServiceWorker();

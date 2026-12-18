@@ -20,36 +20,34 @@ phones with the screen locked.
 3. `public/admin-sw.js` (service worker) shows it, and opens the dashboard when tapped.
 4. Signing out of the dashboard removes that device; turning the bell off does too.
 
-## One-time setup (Supabase)
+## Setup status
 
-The key pair was generated into `.env.push.local` (git-ignored, keep it private).
-The public key is also in `src/lib/push-config.ts`, and the two must match.
+Done on the live project (2026-12-18): migrations 0006–0008 applied, the
+`appointment-push` function deployed without JWT checks, and
+`push_config.function_url` set. The function created its own Web Push key
+pair on first use and keeps it in `public.push_vapid`, which only the
+function can read. No keys are copied by hand or stored in this repo.
 
-1. **Run the migrations** in Supabase → SQL Editor, in order:
-   `0006_realtime_appointments.sql` (optional, instant in-page updates) and
-   `0007_push_notifications.sql`.
-2. **Add the function secrets** in Supabase → Edge Functions → Secrets
-   (copy the values from `.env.push.local`):
-   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
-3. **Deploy the function without JWT checks** (it only sends events the database queued):
-   ```bash
-   supabase functions deploy appointment-push --no-verify-jwt
-   ```
-4. **Point the trigger at the function** (SQL Editor; use your project ref):
+To set it up on a new Supabase project:
+
+1. Run migrations `0006`, `0007` and `0008` in the SQL Editor.
+2. `supabase functions deploy appointment-push --no-verify-jwt`
+3. In the SQL Editor (use your project ref):
    ```sql
    update public.push_config
      set function_url = 'https://<project-ref>.supabase.co/functions/v1/appointment-push'
      where id = 1;
    ```
-5. On each device: open the dashboard, sign in, press the bell, allow notifications.
-   On iPhone/iPad (iOS 16.4+): first Share → **Add to Home Screen**, open the
-   dashboard from that icon, then press the bell.
+
+## Each device
+
+Open the dashboard, sign in, press the bell, allow notifications. On
+iPhone/iPad (iOS 16.4+): first Share → **Add to Home Screen**, open the
+dashboard from that icon, then press the bell.
 
 ## Notes
 
 - Notification text is in Arabic.
-- Rotating the keys: generate a new pair, update the secrets and
-  `src/lib/push-config.ts` together; devices re-subscribe automatically the next
-  time they open the dashboard.
-- Until step 4 is done, nothing is sent, but the dashboard still shows
-  notifications while it is open, as before.
+- Rotating the keys: `delete from public.push_vapid;` and the function makes a
+  new pair on its next call. Devices re-subscribe automatically the next time
+  they open the dashboard.
