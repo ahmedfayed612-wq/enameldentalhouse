@@ -5,6 +5,8 @@ type Ctx = {
   lang: Lang;
   setLang: (l: Lang) => void;
   t: (k: TKey) => string;
+  /** Inline bilingual string: returns `ar` when the UI is Arabic, else `en`. */
+  tr: (en: string, ar: string) => string;
   dir: "ltr" | "rtl";
 };
 
@@ -31,9 +33,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   };
 
   const t = (k: TKey) => translations[lang][k] ?? translations.en[k] ?? k;
+  const tr = (en: string, ar: string) => (lang === "ar" ? ar : en);
 
   return (
-    <I18nCtx.Provider value={{ lang, setLang, t, dir: lang === "ar" ? "rtl" : "ltr" }}>
+    <I18nCtx.Provider value={{ lang, setLang, t, tr, dir: lang === "ar" ? "rtl" : "ltr" }}>
       {children}
     </I18nCtx.Provider>
   );

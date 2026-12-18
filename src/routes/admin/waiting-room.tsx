@@ -16,18 +16,27 @@ import {
   type AppointmentStatus,
 } from "@/lib/admin/appointments";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { markLocalChange } from "@/lib/notifications";
+import { fetchBalances } from "@/lib/admin/balances";
+import { fmtYmd } from "@/lib/admin/format";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/waiting-room")({
   component: WaitingRoomPage,
 });
 
-const COLUMNS: { key: string; label: string; statuses: AppointmentStatus[] }[] = [
-  { key: "expected", label: "Expected", statuses: ["booked", "confirmed"] },
-  { key: "arrived", label: "Arrived", statuses: ["arrived"] },
-  { key: "waiting", label: "Waiting", statuses: ["waiting"] },
-  { key: "treatment", label: "In treatment", statuses: ["in_treatment"] },
-  { key: "done", label: "Done today", statuses: ["completed", "no_show"] },
+const COLUMNS: { key: string; label: string; labelAr: string; statuses: AppointmentStatus[] }[] = [
+  {
+    key: "expected",
+    label: "Expected",
+    labelAr: "متوقع حضورهم",
+    statuses: ["booked", "confirmed"],
+  },
+  { key: "arrived", label: "Arrived", labelAr: "وصلوا", statuses: ["arrived"] },
+  { key: "waiting", label: "Waiting", labelAr: "في الانتظار", statuses: ["waiting"] },
+  { key: "treatment", label: "In treatment", labelAr: "في الكشف", statuses: ["in_treatment"] },
+  { key: "done", label: "Done today", labelAr: "انتهوا اليوم", statuses: ["completed", "no_show"] },
 ];
 
 function WaitingRoomPage() {
@@ -43,7 +52,9 @@ function WaitingRoomPage() {
 function WaitingRoomInner() {
   const { state } = useAdminAuth();
   const actorId = state.status === "signed_in" ? state.session.user.id : null;
+  const { tr, lang } = useI18n();
   const [rows, setRows] = useState<AppointmentRow[]>([]);
+  const [balances, setBalances] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(false);
   const today = todayYmd();
 
@@ -58,7 +69,7 @@ function WaitingRoomInner() {
       .order("starts_at");
     setLoading(false);
     if (error) {
-      toast.error("Failed to load waiting room");
+      toast.error(tr("Failed to load waiting room", "فشل تحميل غرفة الانتظار"));
       return;
     }
     const list = ((data as unknown as AppointmentRow[]) ?? []).filter(
@@ -66,7 +77,10 @@ function WaitingRoomInner() {
     );
     list.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     setRows(list);
-  }, [today]);
+    fetchBalances(list.map((r) => r.patient_id))
+      .then(setBalances)
+      .catch(() => setBalances(new Map()));
+  }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -76,6 +90,7 @@ function WaitingRoomInner() {
 
   async function setStatus(a: AppointmentRow, to: AppointmentStatus) {
     if (!supabase || !actorId) return;
+    markLocalChange(a.id);
     const { error } = await supabase
       .from("appointments")
       .update({
@@ -85,7 +100,7 @@ function WaitingRoomInner() {
       })
       .eq("id", a.id);
     if (error) {
-      toast.error("Update failed");
+      toast.error(tr("Update failed", "فشل التحديث"));
       return;
     }
     await supabase.from("appointment_status_log").insert({
@@ -112,18 +127,17 @@ function WaitingRoomInner() {
     <div className="mx-auto max-w-7xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Waiting room</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {tr("Waiting room", "غرفة الانتظار")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}
-            {" · "}auto-refreshes every 30s
+            {fmtYmd(today, lang, { weekday: "long", day: "numeric", month: "long" })}
+            {" · "}
+            {tr("auto-refreshes every 30s", "تتحدث تلقائيًا كل ٣٠ ثانية")}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load}>
-          Refresh
+          {tr("Refresh", "تحديث")}
         </Button>
       </div>
 
@@ -140,7 +154,9 @@ function WaitingRoomInner() {
             return (
               <section key={col.key} className="card-soft flex min-h-40 flex-col overflow-hidden">
                 <header className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-3">
-                  <h2 className="text-sm font-semibold text-foreground">{col.label}</h2>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {lang === "ar" ? col.labelAr : col.label}
+                  </h2>
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-deep">
                     {list.length}
                   </span>
@@ -150,7 +166,13 @@ function WaitingRoomInner() {
                 ) : (
                   <ul className="flex-1 divide-y divide-border">
                     {list.map((a) => (
-                      <AppointmentItem key={a.id} a={a} onStatus={setStatus} compact />
+                      <AppointmentItem
+                        key={a.id}
+                        a={a}
+                        onStatus={setStatus}
+                        compact
+                        balance={balances.get(a.patient_id)}
+                      />
                     ))}
                   </ul>
                 )}

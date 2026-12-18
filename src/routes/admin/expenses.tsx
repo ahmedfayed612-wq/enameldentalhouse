@@ -4,7 +4,14 @@ import { useAdminAuth } from "@/lib/admin/auth";
 import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
-import { ROLE_LABELS, type StaffRole } from "@/lib/admin/types";
+import { type StaffRole } from "@/lib/admin/types";
+import { useI18n } from "@/lib/i18n";
+import {
+  EXPENSE_CATEGORIES,
+  expenseCategoryLabel,
+  fmtMoney as fmtMoneyL,
+  fmtYmd,
+} from "@/lib/admin/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -32,23 +39,8 @@ type Expense = {
   supplier: string | null;
 };
 
-const CATEGORIES: Record<string, string> = {
-  supplies: "Supplies",
-  lab: "Lab",
-  rent: "Rent",
-  utilities: "Utilities",
-  salaries: "Salaries",
-  equipment: "Equipment",
-  marketing: "Marketing",
-  other: "Other",
-};
-
 const inputCls =
   "w-full min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20";
-
-function fmtMoney(n: number) {
-  return `EGP ${Number(n).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function ExpensesPage() {
   return (
@@ -62,6 +54,8 @@ function ExpensesPage() {
 
 function ExpensesInner() {
   const { state } = useAdminAuth();
+  const { tr, lang } = useI18n();
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
   const role: StaffRole | null =
     state.status === "signed_in" ? (state.profile?.role ?? null) : null;
   const canManage = role === "owner" || role === "accountant";
@@ -85,11 +79,11 @@ function ExpensesInner() {
       .order("spent_at", { ascending: false });
     setLoading(false);
     if (error) {
-      toast.error("Failed to load expenses");
+      toast.error(tr("Failed to load expenses", "فشل تحميل المصروفات"));
       return;
     }
     setRows((data as Expense[]) ?? []);
-  }, [month]);
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -106,14 +100,13 @@ function ExpensesInner() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Expenses</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {tr("Expenses", "المصروفات")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {new Date(`${month}-15T12:00:00Z`).toLocaleDateString("en-GB", {
-              month: "long",
-              year: "numeric",
-            })}
+            {fmtYmd(`${month}-15`, lang, { month: "long", year: "numeric" })}
             {" · "}
-            {fmtMoney(total)} total
+            {tr(`${fmtMoney(total)} total`, `الإجمالي ${fmtMoney(total)}`)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -125,7 +118,7 @@ function ExpensesInner() {
           />
           {canManage && (
             <Button onClick={() => setCreateOpen(true)} className="bg-deep text-deep-foreground">
-              <Plus className="me-1 h-4 w-4" /> Add expense
+              <Plus className="me-1 h-4 w-4" /> {tr("Add expense", "إضافة مصروف")}
             </Button>
           )}
         </div>
@@ -138,7 +131,7 @@ function ExpensesInner() {
               key={cat}
               className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-deep"
             >
-              {CATEGORIES[cat] ?? cat}: {fmtMoney(amt)}
+              {expenseCategoryLabel(cat, lang)}: {fmtMoney(amt)}
             </span>
           ))}
         </div>
@@ -153,7 +146,7 @@ function ExpensesInner() {
           </div>
         ) : rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            No expenses this month.
+            {tr("No expenses this month.", "لا توجد مصروفات هذا الشهر.")}
           </p>
         ) : (
           <ul className="divide-y divide-border">
@@ -162,9 +155,8 @@ function ExpensesInner() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">{e.description}</p>
                   <p className="text-xs text-muted-foreground">
-                    {CATEGORIES[e.category] ?? e.category}
-                    {e.supplier ? ` · ${e.supplier}` : ""} ·{" "}
-                    {new Date(`${e.spent_at}T12:00:00Z`).toLocaleDateString("en-GB")}
+                    {expenseCategoryLabel(e.category, lang)}
+                    {e.supplier ? ` · ${e.supplier}` : ""} · {fmtYmd(e.spent_at, lang)}
                   </p>
                 </div>
                 <span className="text-sm font-semibold text-foreground">{fmtMoney(e.amount)}</span>
@@ -174,10 +166,14 @@ function ExpensesInner() {
                     size="icon"
                     className="text-destructive hover:bg-destructive/10"
                     onClick={async () => {
-                      if (!supabase || !window.confirm("Delete this expense?")) return;
+                      if (
+                        !supabase ||
+                        !window.confirm(tr("Delete this expense?", "هل تريد حذف هذا المصروف؟"))
+                      )
+                        return;
                       const { error } = await supabase.from("expenses").delete().eq("id", e.id);
                       if (error) {
-                        toast.error("Delete failed");
+                        toast.error(tr("Delete failed", "فشل الحذف"));
                         return;
                       }
                       load();
@@ -219,6 +215,7 @@ function CreateExpenseDialog({
   defaultDate: string;
   onCreated: () => void;
 }) {
+  const { tr, lang } = useI18n();
   const [category, setCategory] = useState("supplies");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -238,7 +235,7 @@ function CreateExpenseDialog({
     if (!supabase) return;
     const amt = Number(amount);
     if (!description.trim() || !amt || amt <= 0) {
-      setError("Enter a description and a valid amount.");
+      setError(tr("Enter a description and a valid amount.", "أدخل الوصف ومبلغًا صحيحًا."));
       return;
     }
     setSaving(true);
@@ -252,10 +249,10 @@ function CreateExpenseDialog({
     });
     setSaving(false);
     if (eErr) {
-      setError("Could not save expense.");
+      setError(tr("Could not save expense.", "تعذر حفظ المصروف."));
       return;
     }
-    toast.success("Expense added");
+    toast.success(tr("Expense added", "تمت إضافة المصروف"));
     onCreated();
   }
 
@@ -263,36 +260,36 @@ function CreateExpenseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add expense</DialogTitle>
+          <DialogTitle>{tr("Add expense", "إضافة مصروف")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label className="mb-1 block text-xs">Category</Label>
+            <Label className="mb-1 block text-xs">{tr("Category", "الفئة")}</Label>
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger className={inputCls}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(CATEGORIES).map(([v, l]) => (
+                {Object.keys(EXPENSE_CATEGORIES).map((v) => (
                   <SelectItem key={v} value={v}>
-                    {l}
+                    {expenseCategoryLabel(v, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Description</Label>
+            <Label className="mb-1 block text-xs">{tr("Description", "الوصف")}</Label>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={inputCls}
-              placeholder="e.g. Gloves & masks restock"
+              placeholder={tr("e.g. Gloves & masks restock", "مثال: شراء جوانتيات وكمامات")}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="mb-1 block text-xs">Amount (EGP)</Label>
+              <Label className="mb-1 block text-xs">{tr("Amount (EGP)", "المبلغ (ج.م)")}</Label>
               <Input
                 type="number"
                 min={0}
@@ -302,7 +299,7 @@ function CreateExpenseDialog({
               />
             </div>
             <div>
-              <Label className="mb-1 block text-xs">Date</Label>
+              <Label className="mb-1 block text-xs">{tr("Date", "التاريخ")}</Label>
               <Input
                 type="date"
                 value={spentAt}
@@ -312,7 +309,9 @@ function CreateExpenseDialog({
             </div>
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Supplier (optional)</Label>
+            <Label className="mb-1 block text-xs">
+              {tr("Supplier (optional)", "المورد (اختياري)")}
+            </Label>
             <Input
               value={supplier}
               onChange={(e) => setSupplier(e.target.value)}
@@ -327,7 +326,7 @@ function CreateExpenseDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Add expense"}
+            {saving ? tr("Saving…", "جاري الحفظ…") : tr("Add expense", "إضافة مصروف")}
           </Button>
         </div>
       </DialogContent>

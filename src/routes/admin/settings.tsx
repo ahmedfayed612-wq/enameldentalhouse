@@ -4,7 +4,9 @@ import { useAdminAuth } from "@/lib/admin/auth";
 import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
-import { ROLE_LABELS, type StaffRole } from "@/lib/admin/types";
+import { type StaffRole } from "@/lib/admin/types";
+import { useI18n } from "@/lib/i18n";
+import { roleLabel, weekdayNames } from "@/lib/admin/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,8 +47,6 @@ type Service = {
   active: boolean;
 };
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 const inputCls =
   "w-full min-h-11 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20";
 
@@ -62,6 +62,8 @@ function SettingsPage() {
 
 function SettingsInner() {
   const { state } = useAdminAuth();
+  const { tr, lang } = useI18n();
+  const WEEKDAYS = weekdayNames(lang, "long");
   const role: StaffRole | null =
     state.status === "signed_in" ? (state.profile?.role ?? null) : null;
   const canEdit = role === "owner";
@@ -128,7 +130,7 @@ function SettingsInner() {
       .eq("id", 1);
     if (error) {
       setSaving(false);
-      toast.error("Could not save settings");
+      toast.error(tr("Could not save settings", "تعذر حفظ الإعدادات"));
       return;
     }
     for (const h of hours) {
@@ -142,7 +144,12 @@ function SettingsInner() {
         .eq("id", h.id);
       if (hErr) {
         setSaving(false);
-        toast.error("Clinic settings saved, but working hours failed");
+        toast.error(
+          tr(
+            "Clinic settings saved, but working hours failed",
+            "تم حفظ بيانات العيادة، لكن فشل حفظ مواعيد العمل",
+          ),
+        );
         return;
       }
     }
@@ -157,12 +164,17 @@ function SettingsInner() {
         .eq("id", s.id);
       if (sErr) {
         setSaving(false);
-        toast.error("Clinic settings saved, but a service failed to update");
+        toast.error(
+          tr(
+            "Clinic settings saved, but a service failed to update",
+            "تم حفظ بيانات العيادة، لكن فشل تحديث إحدى الخدمات",
+          ),
+        );
         return;
       }
     }
     setSaving(false);
-    toast.success("Settings saved");
+    toast.success(tr("Settings saved", "تم حفظ الإعدادات"));
   }
 
   if (loading || !settings) {
@@ -179,17 +191,30 @@ function SettingsInner() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+        {tr("Settings", "الإعدادات")}
+      </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Clinic profile, booking rules and working hours.
-        {!canEdit && ` (read-only — ${ROLE_LABELS[role ?? "receptionist"]} role)`}
+        {tr(
+          "Clinic profile, booking rules and working hours.",
+          "بيانات العيادة وقواعد الحجز ومواعيد العمل.",
+        )}
+        {!canEdit &&
+          tr(
+            ` (read-only — ${roleLabel(role ?? "receptionist", lang)} role)`,
+            ` (للعرض فقط — صلاحية ${roleLabel(role ?? "receptionist", lang)})`,
+          )}
       </p>
 
       <section className="card-soft mt-6 space-y-4 p-6">
-        <h2 className="text-base font-semibold text-foreground">Clinic profile</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          {tr("Clinic profile", "بيانات العيادة")}
+        </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label className="mb-1 block text-xs">Name (English)</Label>
+            <Label className="mb-1 block text-xs">
+              {tr("Name (English)", "الاسم (بالإنجليزية)")}
+            </Label>
             <Input
               value={settings.name}
               onChange={(e) => set("name", e.target.value)}
@@ -198,7 +223,7 @@ function SettingsInner() {
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Name (Arabic)</Label>
+            <Label className="mb-1 block text-xs">{tr("Name (Arabic)", "الاسم (بالعربية)")}</Label>
             <Input
               value={settings.name_ar ?? ""}
               onChange={(e) => set("name_ar", e.target.value)}
@@ -208,7 +233,7 @@ function SettingsInner() {
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Phone</Label>
+            <Label className="mb-1 block text-xs">{tr("Phone", "الهاتف")}</Label>
             <Input
               value={settings.phone ?? ""}
               onChange={(e) => set("phone", e.target.value)}
@@ -218,7 +243,9 @@ function SettingsInner() {
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">WhatsApp (digits with country code)</Label>
+            <Label className="mb-1 block text-xs">
+              {tr("WhatsApp (digits with country code)", "واتساب (أرقام مع كود الدولة)")}
+            </Label>
             <Input
               value={settings.whatsapp}
               onChange={(e) => set("whatsapp", e.target.value)}
@@ -228,7 +255,7 @@ function SettingsInner() {
             />
           </div>
           <div className="sm:col-span-2">
-            <Label className="mb-1 block text-xs">Address</Label>
+            <Label className="mb-1 block text-xs">{tr("Address", "العنوان")}</Label>
             <Input
               value={settings.address ?? ""}
               onChange={(e) => set("address", e.target.value)}
@@ -237,7 +264,7 @@ function SettingsInner() {
             />
           </div>
           <div className="sm:col-span-2">
-            <Label className="mb-1 block text-xs">Google Maps URL</Label>
+            <Label className="mb-1 block text-xs">{tr("Google Maps URL", "رابط خرائط جوجل")}</Label>
             <Input
               value={settings.maps_url ?? ""}
               onChange={(e) => set("maps_url", e.target.value)}
@@ -251,10 +278,14 @@ function SettingsInner() {
       </section>
 
       <section className="card-soft mt-6 space-y-4 p-6">
-        <h2 className="text-base font-semibold text-foreground">Booking rules</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          {tr("Booking rules", "قواعد الحجز")}
+        </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <Label className="mb-1 block text-xs">Slot length (minutes)</Label>
+            <Label className="mb-1 block text-xs">
+              {tr("Slot length (minutes)", "مدة الموعد (بالدقائق)")}
+            </Label>
             <Input
               type="number"
               min={15}
@@ -266,7 +297,7 @@ function SettingsInner() {
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Opens at (hour)</Label>
+            <Label className="mb-1 block text-xs">{tr("Opens at (hour)", "يفتح الساعة")}</Label>
             <Input
               type="number"
               min={0}
@@ -278,7 +309,7 @@ function SettingsInner() {
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Closes at (hour)</Label>
+            <Label className="mb-1 block text-xs">{tr("Closes at (hour)", "يغلق الساعة")}</Label>
             <Input
               type="number"
               min={1}
@@ -291,13 +322,17 @@ function SettingsInner() {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Note: public availability uses per-weekday working hours below; open/close hour is the
-          fallback window.
+          {tr(
+            "Note: public availability uses per-weekday working hours below; open/close hour is the fallback window.",
+            "ملاحظة: المواعيد المتاحة للحجز من الموقع تعتمد على مواعيد العمل لكل يوم بالأسفل؛ ساعة الفتح والإغلاق تُستخدم كاحتياطي.",
+          )}
         </p>
       </section>
 
       <section className="card-soft mt-6 space-y-3 p-6">
-        <h2 className="text-base font-semibold text-foreground">Working hours</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          {tr("Working hours", "مواعيد العمل")}
+        </h2>
         <ul className="divide-y divide-border">
           {hours.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -316,7 +351,7 @@ function SettingsInner() {
                   }
                   className="h-4 w-4 accent-primary"
                 />
-                Closed
+                {tr("Closed", "مغلق")}
               </label>
               {!h.is_closed && (
                 <div className="flex items-center gap-2" dir="ltr">
@@ -352,9 +387,14 @@ function SettingsInner() {
 
       <section className="card-soft mt-6 space-y-3 p-6">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Services & prices</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            {tr("Services & prices", "الخدمات والأسعار")}
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Prices in EGP — used for invoice quick-pick and treatment estimates.
+            {tr(
+              "Prices in EGP — used for invoice quick-pick and treatment estimates.",
+              "الأسعار بالجنيه المصري — تُستخدم عند إنشاء الفواتير وتقدير تكلفة العلاج.",
+            )}
           </p>
         </div>
         <ul className="divide-y divide-border">
@@ -376,7 +416,7 @@ function SettingsInner() {
                   step="0.01"
                   value={s.price ?? ""}
                   disabled={!canEdit}
-                  placeholder="Price"
+                  placeholder={tr("Price", "السعر")}
                   onChange={(e) =>
                     setServices((sv) =>
                       sv.map((x) =>
@@ -394,7 +434,7 @@ function SettingsInner() {
                   step="5"
                   value={s.duration_min}
                   disabled={!canEdit}
-                  title="Duration (min)"
+                  title={tr("Duration (min)", "المدة (دقيقة)")}
                   onChange={(e) =>
                     setServices((sv) =>
                       sv.map((x) =>
@@ -416,7 +456,7 @@ function SettingsInner() {
                     }
                     className="h-4 w-4 accent-primary"
                   />
-                  Active
+                  {tr("Active", "مفعّلة")}
                 </label>
               </div>
             </li>
@@ -428,7 +468,7 @@ function SettingsInner() {
         <div className="mt-6 flex gap-3">
           <Button onClick={saveAll} disabled={saving} className="bg-deep text-deep-foreground">
             <Save className="me-1 h-4 w-4" />
-            {saving ? "Saving…" : "Save all"}
+            {saving ? tr("Saving…", "جاري الحفظ…") : tr("Save all", "حفظ الكل")}
           </Button>
         </div>
       )}

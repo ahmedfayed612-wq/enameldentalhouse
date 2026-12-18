@@ -4,12 +4,15 @@ import { useAdminAuth } from "@/lib/admin/auth";
 import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
-import { showBrowserNotification } from "@/lib/notifications";
+import { markLocalChange } from "@/lib/notifications";
+import { fetchBalances, fetchOpenInvoices, type OpenInvoice } from "@/lib/admin/balances";
+import { fmtIsoDate, fmtMoney, fmtNum, fmtYmd, weekdayNames } from "@/lib/admin/format";
 import {
   NEXT_STATUS,
   STATUS_META,
   addDaysYmd,
   cairoParts,
+  statusLabel,
   todayYmd,
   type AppointmentStatus,
 } from "@/lib/admin/appointments";
@@ -57,7 +60,7 @@ function AppointmentsPage() {
 
 function AppointmentsInner() {
   const { state } = useAdminAuth();
-  const { t } = useI18n();
+  const { t, tr, lang } = useI18n();
   const actorId = state.status === "signed_in" ? state.session.user.id : null;
 
   const [view, setView] = useState<"day" | "week" | "month">("day");
@@ -73,6 +76,7 @@ function AppointmentsInner() {
   const [filterService, setFilterService] = useState("all");
   const [filterQ, setFilterQ] = useState("");
   const [services, setServices] = useState<Service[]>([]);
+  const [balances, setBalances] = useState<Map<string, number>>(new Map());
 
   const days = useMemo(() => {
     if (view === "day") return [cursor];
@@ -123,8 +127,13 @@ function AppointmentsInner() {
       toast.error(t("apptLoadFail"));
       return;
     }
-    setRows((data as unknown as AppointmentRow[]) ?? []);
-  }, [range, filterDentist]);
+    const list = (data as unknown as AppointmentRow[]) ?? [];
+    setRows(list);
+    // Outstanding balances (partial / unpaid invoices) for the listed patients.
+    fetchBalances(list.map((r) => r.patient_id))
+      .then(setBalances)
+      .catch(() => setBalances(new Map()));
+  }, [range, filterDentist]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -152,6 +161,7 @@ function AppointmentsInner() {
 
   async function setStatus(a: AppointmentRow, to: AppointmentStatus) {
     if (!supabase || !actorId) return;
+    markLocalChange(a.id);
     const { error } = await supabase
       .from("appointments")
       .update({
@@ -210,19 +220,18 @@ function AppointmentsInner() {
 
   const subtitle =
     view === "day"
-      ? cursor
+      ? fmtYmd(cursor, lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
       : view === "week"
-        ? `${days[0]} → ${days[6]}`
-        : new Date(`${cursor}T12:00:00Z`).toLocaleDateString("en-GB", {
-            month: "long",
-            year: "numeric",
-          });
+        ? `${fmtYmd(days[0], lang, { day: "numeric", month: "short" })} ${lang === "ar" ? "←" : "→"} ${fmtYmd(days[6], lang, { day: "numeric", month: "short", year: "numeric" })}`
+        : fmtYmd(cursor, lang, { month: "long", year: "numeric" });
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("adminAppointments")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {t("adminAppointments")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -275,7 +284,7 @@ function AppointmentsInner() {
             <SelectItem value="all">{t("apptAllStatuses")}</SelectItem>
             {(Object.keys(STATUS_META) as AppointmentStatus[]).map((s) => (
               <SelectItem key={s} value={s}>
-                {STATUS_META[s].label}
+                {statusLabel(s, lang)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -288,7 +297,7 @@ function AppointmentsInner() {
             <SelectItem value="all">{t("apptAllServices")}</SelectItem>
             {services.map((s) => (
               <SelectItem key={s.id} value={s.id}>
-                {s.name_ar ?? s.name_en}
+                {lang === "ar" ? (s.name_ar ?? s.name_en) : s.name_en}
               </SelectItem>
             ))}
           </SelectContent>
@@ -319,7 +328,7 @@ function AppointmentsInner() {
       ) : view === "month" ? (
         <div className="card-soft mt-6 overflow-hidden">
           <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+            {weekdayNames(lang, "short").map((d) => (
               <div key={d} className="px-2 py-2">
                 {d}
               </div>
@@ -352,11 +361,13 @@ function AppointmentsInner() {
                       isToday ? "bg-deep text-deep-foreground" : "text-foreground"
                     }`}
                   >
-                    {Number(d.slice(8))}
+                    {fmtNum(Number(d.slice(8)), lang)}
                   </span>
                   {list.length > 0 && (
                     <span className="mt-1 block truncate text-[10px] font-medium text-muted-foreground">
-                      {list.length} appt{list.length > 1 ? "s" : ""}
+                      {lang === "ar"
+                        ? `${fmtNum(list.length, lang)} ${list.length === 1 ? "موعد" : list.length === 2 ? "موعدان" : list.length <= 10 ? "مواعيد" : "موعد"}`
+                        : `${list.length} appt${list.length > 1 ? "s" : ""}`}
                     </span>
                   )}
                 </button>
@@ -376,19 +387,19 @@ function AppointmentsInner() {
               <section key={d} className="card-soft overflow-hidden">
                 <header className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-3">
                   <h2 className="text-sm font-semibold text-foreground">
-                    {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", {
-                      weekday: "short",
+                    {fmtYmd(d, lang, {
+                      weekday: lang === "ar" ? "long" : "short",
                       day: "numeric",
                       month: "short",
                     })}
                     {d === todayYmd() && (
                       <span className="ms-2 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-deep">
-                        today
+                        {tr("today", "اليوم")}
                       </span>
                     )}
                   </h2>
                   <span className="text-xs text-muted-foreground">
-                    {list.length} {t("apptBookedCount")}
+                    {fmtNum(list.length, lang)} {t("apptBookedCount")}
                   </span>
                 </header>
                 {list.length === 0 ? (
@@ -403,6 +414,7 @@ function AppointmentsInner() {
                         a={a}
                         onStatus={setStatus}
                         onEdit={setEditTarget}
+                        balance={balances.get(a.patient_id)}
                       />
                     ))}
                   </ul>
@@ -445,8 +457,9 @@ function CreateAppointmentDialog({
   defaultDate: string;
   onCreated: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, tr, lang } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
+  const [phoneMatch, setPhoneMatch] = useState<Patient | null>(null);
   const [patientQuery, setPatientQuery] = useState("");
   const [patientResults, setPatientResults] = useState<Patient[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -484,8 +497,31 @@ function CreateAppointmentDialog({
       setEndTime("");
       setNotes("");
       setError(null);
+      setPhoneMatch(null);
     }
   }, [open, defaultDate]);
+
+  // New-patient form: if the phone already belongs to a patient, surface them
+  // (the booking is attached to that existing record on save).
+  useEffect(() => {
+    const phone = newPhone.replace(/\s/g, "");
+    if (!open || !isNewPatient || phone.length < 8 || !supabase) {
+      setPhoneMatch(null);
+      return;
+    }
+    const sb = supabase;
+    const timer = setTimeout(async () => {
+      const { data } = await sb
+        .from("patients")
+        .select("id, full_name, phone")
+        .eq("phone", phone)
+        .maybeSingle();
+      setPhoneMatch((data as Patient | null) ?? null);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [newPhone, isNewPatient, open]);
+
+  const balancePatientId = isNewPatient ? (phoneMatch?.id ?? null) : (patient?.id ?? null);
 
   useEffect(() => {
     if (!patientQuery.trim() || patient || !supabase) {
@@ -513,7 +549,7 @@ function CreateAppointmentDialog({
     let patientId = patient?.id ?? null;
     if (isNewPatient || !patientId) {
       if (newName.trim().length < 2) {
-        setError("Enter the patient's full name.");
+        setError(t("patientsNameRequired"));
         setSaving(false);
         return;
       }
@@ -532,7 +568,7 @@ function CreateAppointmentDialog({
           .select("id")
           .single();
         if (pErr || !created) {
-          setError("Could not create patient.");
+          setError(t("patientsCreateFail"));
           setSaving(false);
           return;
         }
@@ -584,22 +620,9 @@ function CreateAppointmentDialog({
       }
     }
 
-    // Native browser notification (e.g. Chrome "from the website").
-    try {
-      await showBrowserNotification({
-        title: "New appointment booked",
-        body: `${new Date(start.toISOString()).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })} – ${new Date(end.toISOString()).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`,
-        tag: `appt-${date}-${startTime}`,
-      });
-    } catch {
-      // Non-fatal: notifications may be blocked by the browser.
-    }
+    // Other signed-in devices are notified by <LiveNotifications />; this tab
+    // already shows the success toast, so skip notifying it twice.
+    markLocalChange(created.id);
 
     toast.success(t("apptCreated"));
     onOpenChange(false);
@@ -700,6 +723,18 @@ function CreateAppointmentDialog({
             )}
           </div>
 
+          {isNewPatient && phoneMatch && (
+            <p className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              {tr(
+                "This phone belongs to an existing patient — the booking will be added to: ",
+                "هذا الرقم مسجل لمريض موجود — سيتم إضافة الحجز إلى: ",
+              )}
+              <span className="font-semibold text-foreground">{phoneMatch.full_name}</span>
+            </p>
+          )}
+
+          <PatientBalanceNotice patientId={balancePatientId} />
+
           {/* Service */}
           <div>
             <Label className="mb-1 block text-xs">{t("adminService")}</Label>
@@ -710,7 +745,7 @@ function CreateAppointmentDialog({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name_ar ?? s.name_en}
+                    {lang === "ar" ? (s.name_ar ?? s.name_en) : s.name_en}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -788,7 +823,7 @@ function EditAppointmentDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState(appointment.service_id ?? "");
   const [date, setDate] = useState(() => cairoParts(appointment.starts_at).ymd);
@@ -821,6 +856,7 @@ function EditAppointmentDialog({
       return;
     }
 
+    markLocalChange(appointment.id);
     const { error: aErr } = await supabase
       .from("appointments")
       .update({
@@ -851,23 +887,6 @@ function EditAppointmentDialog({
       }
     }
 
-    // Native browser notification (e.g. Chrome "from the website").
-    try {
-      await showBrowserNotification({
-        title: "Appointment updated",
-        body: `${new Date(start.toISOString()).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })} – ${new Date(end.toISOString()).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-      })}`,
-        tag: `appt-edit-${appointment.id}`,
-      });
-    } catch {
-      // Non-fatal: notifications may be blocked by the browser.
-    }
-
     toast.success(t("apptUpdated"));
     onClose();
     onSaved();
@@ -893,6 +912,8 @@ function EditAppointmentDialog({
             </p>
           </div>
 
+          <PatientBalanceNotice patientId={appointment.patient_id} />
+
           <div>
             <Label className="mb-1 block text-xs">{t("adminService")}</Label>
             <Select value={serviceId} onValueChange={setServiceId}>
@@ -902,7 +923,7 @@ function EditAppointmentDialog({
               <SelectContent>
                 {services.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name_ar ?? s.name_en}
+                    {lang === "ar" ? (s.name_ar ?? s.name_en) : s.name_en}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -964,6 +985,47 @@ function EditAppointmentDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Warning box: what the patient still owes from earlier (partly paid) invoices. */
+function PatientBalanceNotice({ patientId }: { patientId: string | null }) {
+  const { tr, lang } = useI18n();
+  const [open, setOpen] = useState<OpenInvoice[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setOpen(null);
+    if (!patientId) return;
+    fetchOpenInvoices([patientId])
+      .then((list) => alive && setOpen(list))
+      .catch(() => alive && setOpen([]));
+    return () => {
+      alive = false;
+    };
+  }, [patientId]);
+
+  if (!open || open.length === 0) return null;
+  const total = open.reduce((s, i) => s + i.remaining, 0);
+
+  return (
+    <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-amber-900">
+      <p className="text-sm font-semibold">
+        {tr("Still owes from previous sessions", "متبقي عليه من جلسات سابقة")}:{" "}
+        {fmtMoney(total, lang)}
+      </p>
+      <ul className="mt-1 space-y-0.5 text-xs">
+        {open.map((inv) => (
+          <li key={inv.id}>
+            {tr("Invoice", "فاتورة")} #{String(inv.invoice_no).padStart(4, "0")} ·{" "}
+            {fmtIsoDate(inv.issued_at, lang, { day: "numeric", month: "short", year: "numeric" })} ·{" "}
+            {tr("paid", "مدفوع")} {fmtMoney(inv.amount_paid, lang)} {tr("of", "من")}{" "}
+            {fmtMoney(inv.total, lang)} · {tr("remaining", "المتبقي")}{" "}
+            <span className="font-semibold">{fmtMoney(inv.remaining, lang)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

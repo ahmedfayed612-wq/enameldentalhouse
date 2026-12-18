@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAdminAuth } from "@/lib/admin/auth";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { Sparkles } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/admin/login")({
   component: LoginPage,
@@ -14,6 +15,7 @@ const inputCls =
 function LoginPage() {
   const { signIn } = useAdminAuth();
   const navigate = useNavigate();
+  const { tr } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +28,13 @@ function LoginPage() {
     const { error } = await signIn(email.trim(), password);
     setLoading(false);
     if (error) {
-      setError(error);
+      setError(
+        /invalid login credentials/i.test(error)
+          ? tr("Incorrect email or password.", "البريد الإلكتروني أو كلمة المرور غير صحيحة.")
+          : /backend not configured/i.test(error)
+            ? tr("Backend not configured", "الخادم غير مُعد بعد")
+            : tr(error, "تعذر تسجيل الدخول، حاول مرة أخرى."),
+      );
       return;
     }
     navigate({ to: "/admin" });
@@ -40,21 +48,27 @@ function LoginPage() {
             <Sparkles className="h-7 w-7" />
           </span>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground">
-            Enamel Admin
+            {tr("Enamel Admin", "إدارة إنامل")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to the clinic dashboard</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tr("Sign in to the clinic dashboard", "سجّل الدخول إلى لوحة تحكم العيادة")}
+          </p>
         </div>
 
         <div className="card-soft p-6">
           {!isSupabaseConfigured ? (
             <p className="rounded-xl border border-dashed border-border bg-background/60 p-4 text-center text-sm text-muted-foreground">
-              Backend not configured yet. Set <code>VITE_SUPABASE_URL</code> and{" "}
-              <code>VITE_SUPABASE_ANON_KEY</code> to enable sign-in.
+              {tr(
+                "Backend not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sign-in.",
+                "الخادم غير مُعد بعد. يجب ضبط إعدادات الاتصال بقاعدة البيانات لتفعيل تسجيل الدخول.",
+              )}
             </p>
           ) : (
             <form onSubmit={onSubmit} className="space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-foreground">Email</span>
+                <span className="mb-1.5 block text-sm font-medium text-foreground">
+                  {tr("Email", "البريد الإلكتروني")}
+                </span>
                 <input
                   type="email"
                   required
@@ -66,7 +80,9 @@ function LoginPage() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-foreground">Password</span>
+                <span className="mb-1.5 block text-sm font-medium text-foreground">
+                  {tr("Password", "كلمة المرور")}
+                </span>
                 <input
                   type="password"
                   required
@@ -83,7 +99,7 @@ function LoginPage() {
                 disabled={loading}
                 className="min-h-12 w-full rounded-xl bg-deep px-6 py-3.5 text-sm font-semibold text-deep-foreground transition-opacity hover:opacity-95 disabled:opacity-60"
               >
-                {loading ? "Signing in…" : "Sign in"}
+                {loading ? tr("Signing in…", "جاري تسجيل الدخول…") : tr("Sign in", "تسجيل الدخول")}
               </button>
             </form>
           )}
@@ -91,7 +107,7 @@ function LoginPage() {
 
         <p className="mt-6 text-center">
           <a href="/" className="text-sm font-medium text-primary hover:underline">
-            ← Back to website
+            {tr("← Back to website", "→ العودة إلى الموقع")}
           </a>
         </p>
       </div>

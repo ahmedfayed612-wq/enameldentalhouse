@@ -4,7 +4,11 @@ import { useAdminAuth } from "@/lib/admin/auth";
 import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
-import { ROLE_LABELS, type StaffRole } from "@/lib/admin/types";
+import { type StaffRole } from "@/lib/admin/types";
+import { useI18n } from "@/lib/i18n";
+import type { Lang } from "@/lib/translations";
+import { fmtIsoDate, fmtMoney as fmtMoneyL, fmtYmd } from "@/lib/admin/format";
+import { invoiceRemaining } from "@/lib/admin/balances";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -64,16 +68,28 @@ const STATUS_CLS: Record<Invoice["status"], string> = {
   void: "bg-destructive/10 text-destructive line-through",
 };
 
-const METHOD_LABELS: Record<string, string> = {
-  cash: "Cash",
-  card: "Card",
-  wallet: "Wallet",
-  insurance: "Insurance",
-  other: "Other",
+const METHOD_LABELS: Record<string, { en: string; ar: string }> = {
+  cash: { en: "Cash", ar: "نقدي" },
+  card: { en: "Card", ar: "بطاقة" },
+  wallet: { en: "Wallet", ar: "محفظة إلكترونية" },
+  insurance: { en: "Insurance", ar: "تأمين" },
+  other: { en: "Other", ar: "أخرى" },
 };
 
-function fmtMoney(n: number) {
-  return `EGP ${Number(n).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const INVOICE_STATUS_LABELS: Record<Invoice["status"], { en: string; ar: string }> = {
+  draft: { en: "Draft", ar: "مسودة" },
+  sent: { en: "Unpaid", ar: "غير مدفوعة" },
+  partial: { en: "Partly paid", ar: "مدفوعة جزئيًا" },
+  paid: { en: "Paid", ar: "مدفوعة" },
+  void: { en: "Void", ar: "ملغاة" },
+};
+
+function invoiceStatusLabel(s: Invoice["status"], lang: Lang) {
+  return INVOICE_STATUS_LABELS[s][lang];
+}
+
+function methodLabel(m: string, lang: Lang) {
+  return METHOD_LABELS[m]?.[lang] ?? m;
 }
 
 function BillingPage() {
@@ -88,6 +104,8 @@ function BillingPage() {
 
 function BillingInner() {
   const { state } = useAdminAuth();
+  const { tr, lang } = useI18n();
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
   const role: StaffRole | null =
     state.status === "signed_in" ? (state.profile?.role ?? null) : null;
   const canManage = role === "owner" || role === "accountant";
@@ -117,7 +135,7 @@ function BillingInner() {
     const { data, error } = await query;
     setLoading(false);
     if (error) {
-      toast.error("Failed to load invoices");
+      toast.error(tr("Failed to load invoices", "فشل تحميل الفواتير"));
       return;
     }
     let list = (data as unknown as Invoice[]) ?? [];
@@ -130,7 +148,7 @@ function BillingInner() {
       );
     }
     setInvoices(list);
-  }, [q, statusFilter]);
+  }, [q, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const t = setTimeout(load, q ? 300 : 0);
@@ -176,21 +194,25 @@ function BillingInner() {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Billing</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Invoices, payments and receipts.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {tr("Billing", "الفواتير")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tr("Invoices, payments and receipts.", "الفواتير والمدفوعات والإيصالات.")}
+          </p>
         </div>
         {canManage && (
           <Button onClick={() => setCreateOpen(true)} className="bg-deep text-deep-foreground">
-            <Plus className="me-1 h-4 w-4" /> New invoice
+            <Plus className="me-1 h-4 w-4" /> {tr("New invoice", "فاتورة جديدة")}
           </Button>
         )}
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Billed", value: fmtMoney(totals.billed) },
-          { label: "Collected", value: fmtMoney(totals.collected) },
-          { label: "Outstanding", value: fmtMoney(totals.outstanding) },
+          { label: tr("Billed", "إجمالي الفواتير"), value: fmtMoney(totals.billed) },
+          { label: tr("Collected", "المحصّل"), value: fmtMoney(totals.collected) },
+          { label: tr("Outstanding", "المتبقي"), value: fmtMoney(totals.outstanding) },
         ].map((s) => (
           <div key={s.label} className="card-soft p-4">
             <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
@@ -205,19 +227,19 @@ function BillingInner() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search patient or invoice #…"
+            placeholder={tr("Search patient or invoice #…", "ابحث باسم المريض أو رقم الفاتورة…")}
             className="w-64 ps-9"
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-36">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder={tr("Status", "الحالة")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="all">{tr("All statuses", "جميع الحالات")}</SelectItem>
             {(["draft", "sent", "partial", "paid", "void"] as const).map((s) => (
               <SelectItem key={s} value={s}>
-                {s[0].toUpperCase() + s.slice(1)}
+                {invoiceStatusLabel(s, lang)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -232,7 +254,9 @@ function BillingInner() {
             ))}
           </div>
         ) : invoices.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">No invoices yet.</p>
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+            {tr("No invoices yet.", "لا توجد فواتير بعد.")}
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {invoices.map((inv) => (
@@ -248,24 +272,36 @@ function BillingInner() {
                     <p className="text-sm font-medium text-foreground">
                       #{String(inv.invoice_no).padStart(4, "0")}{" "}
                       <span className="font-normal text-muted-foreground">
-                        · {inv.patients?.full_name ?? "Unknown"}
+                        · {inv.patients?.full_name ?? tr("Unknown", "غير معروف")}
                       </span>
                     </p>
-                    <p className="text-xs text-muted-foreground" dir="ltr">
-                      {new Date(inv.issued_at).toLocaleDateString("en-GB")}
-                      {inv.due_date ? ` · due ${inv.due_date}` : ""}
+                    <p className="text-xs text-muted-foreground">
+                      {fmtIsoDate(inv.issued_at, lang)}
+                      {inv.due_date
+                        ? ` · ${tr("due", "الاستحقاق")} ${fmtYmd(inv.due_date, lang)}`
+                        : ""}
                     </p>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_CLS[inv.status]}`}
                   >
-                    {inv.status}
+                    {invoiceStatusLabel(inv.status, lang)}
                   </span>
                   <div className="text-end">
                     <p className="text-sm font-semibold text-foreground">{fmtMoney(inv.total)}</p>
                     <p className="text-xs text-muted-foreground">
-                      paid {fmtMoney(inv.amount_paid)}
+                      {tr("paid", "مدفوع")} {fmtMoney(inv.amount_paid)}
                     </p>
+                    {invoiceRemaining(inv) > 0 && Number(inv.amount_paid) > 0 && (
+                      <p className="text-xs font-semibold text-amber-700">
+                        {tr("still owes", "متبقي عليه")} {fmtMoney(invoiceRemaining(inv))}
+                      </p>
+                    )}
+                    {invoiceRemaining(inv) > 0 && Number(inv.amount_paid) === 0 && (
+                      <p className="text-xs font-semibold text-amber-700">
+                        {tr("unpaid", "لم يُدفع")} {fmtMoney(invoiceRemaining(inv))}
+                      </p>
+                    )}
                   </div>
                 </button>
               </li>
@@ -279,7 +315,8 @@ function BillingInner() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              Invoice #{selected ? String(selected.invoice_no).padStart(4, "0") : ""}
+              {tr("Invoice", "فاتورة")} #
+              {selected ? String(selected.invoice_no).padStart(4, "0") : ""}
             </DialogTitle>
           </DialogHeader>
           {selected && (
@@ -296,7 +333,7 @@ function BillingInner() {
                 <span
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_CLS[selected.status]}`}
                 >
-                  {selected.status}
+                  {invoiceStatusLabel(selected.status, lang)}
                 </span>
               </div>
 
@@ -311,28 +348,38 @@ function BillingInner() {
                   </li>
                 ))}
                 <li className="flex justify-between px-3 py-2 text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">
+                    {tr("Subtotal", "الإجمالي قبل الخصم")}
+                  </span>
                   <span>{fmtMoney(selected.subtotal)}</span>
                 </li>
                 {Number(selected.discount) > 0 && (
                   <li className="flex justify-between px-3 py-2 text-sm">
-                    <span className="text-muted-foreground">Discount</span>
+                    <span className="text-muted-foreground">{tr("Discount", "الخصم")}</span>
                     <span>-{fmtMoney(selected.discount)}</span>
                   </li>
                 )}
                 <li className="flex justify-between px-3 py-2 text-sm font-semibold">
-                  <span>Total</span>
+                  <span>{tr("Total", "الإجمالي")}</span>
                   <span>{fmtMoney(selected.total)}</span>
                 </li>
                 <li className="flex justify-between px-3 py-2 text-sm">
-                  <span className="text-muted-foreground">Paid</span>
+                  <span className="text-muted-foreground">{tr("Paid", "المدفوع")}</span>
                   <span>{fmtMoney(selected.amount_paid)}</span>
                 </li>
+                {invoiceRemaining(selected) > 0 && (
+                  <li className="flex justify-between bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+                    <span>{tr("Still owes", "المتبقي عليه")}</span>
+                    <span>{fmtMoney(invoiceRemaining(selected))}</span>
+                  </li>
+                )}
               </ul>
 
               {payments.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-sm font-semibold text-foreground">Payments</h3>
+                  <h3 className="mb-2 text-sm font-semibold text-foreground">
+                    {tr("Payments", "المدفوعات")}
+                  </h3>
                   <ul className="space-y-1.5">
                     {payments.map((p) => (
                       <li
@@ -340,8 +387,11 @@ function BillingInner() {
                         className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
                       >
                         <span className="text-foreground">
-                          {METHOD_LABELS[p.method] ?? p.method}
+                          {methodLabel(p.method, lang)}
                           {p.reference ? ` · ${p.reference}` : ""}
+                          <span className="ms-2 text-xs text-muted-foreground">
+                            {fmtIsoDate(p.paid_at, lang)}
+                          </span>
                         </span>
                         <span className="font-medium text-foreground">{fmtMoney(p.amount)}</span>
                       </li>
@@ -355,7 +405,7 @@ function BillingInner() {
                   onClick={() => setPayOpen(true)}
                   className="w-full bg-deep text-deep-foreground"
                 >
-                  Record payment
+                  {tr("Record payment", "تسجيل دفعة")}
                 </Button>
               )}
               {canManage && selected.status !== "void" && (
@@ -363,21 +413,25 @@ function BillingInner() {
                   variant="outline"
                   className="w-full text-destructive hover:bg-destructive/10"
                   onClick={async () => {
-                    if (!supabase || !window.confirm("Void this invoice?")) return;
+                    if (
+                      !supabase ||
+                      !window.confirm(tr("Void this invoice?", "هل تريد إلغاء هذه الفاتورة؟"))
+                    )
+                      return;
                     const { error } = await supabase
                       .from("invoices")
                       .update({ status: "void", updated_at: new Date().toISOString() })
                       .eq("id", selected.id);
                     if (error) {
-                      toast.error("Could not void invoice");
+                      toast.error(tr("Could not void invoice", "تعذر إلغاء الفاتورة"));
                       return;
                     }
-                    toast.success("Invoice voided");
+                    toast.success(tr("Invoice voided", "تم إلغاء الفاتورة"));
                     setSelected(null);
                     load();
                   }}
                 >
-                  Void invoice
+                  {tr("Void invoice", "إلغاء الفاتورة")}
                 </Button>
               )}
             </div>
@@ -423,6 +477,8 @@ function CreateInvoiceDialog({
   actorId: string | null;
   onCreated: () => void;
 }) {
+  const { tr, lang } = useI18n();
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [patientQuery, setPatientQuery] = useState("");
@@ -492,17 +548,21 @@ function CreateInvoiceDialog({
 
   function pickService(i: number, serviceId: string) {
     const s = services.find((x) => x.id === serviceId);
-    if (s) setLine(i, { description: s.name_ar ?? s.name_en, unit_price: Number(s.price ?? 0) });
+    if (s)
+      setLine(i, {
+        description: lang === "ar" ? (s.name_ar ?? s.name_en) : s.name_en,
+        unit_price: Number(s.price ?? 0),
+      });
   }
 
   async function submit() {
     if (!supabase || !patient) {
-      setError("Select a patient.");
+      setError(tr("Select a patient.", "اختر المريض."));
       return;
     }
     const valid = lines.filter((l) => l.description.trim() && l.unit_price > 0);
     if (valid.length === 0) {
-      setError("Add at least one line item with a price.");
+      setError(tr("Add at least one line item with a price.", "أضف بندًا واحدًا على الأقل بسعر."));
       return;
     }
     setSaving(true);
@@ -520,7 +580,7 @@ function CreateInvoiceDialog({
       .single();
     if (iErr || !inv) {
       setSaving(false);
-      setError("Could not create invoice.");
+      setError(tr("Could not create invoice.", "تعذر إنشاء الفاتورة."));
       return;
     }
     const { error: itErr } = await supabase.from("invoice_items").insert(
@@ -533,10 +593,15 @@ function CreateInvoiceDialog({
     );
     setSaving(false);
     if (itErr) {
-      setError("Invoice created but line items failed — edit it in the database.");
+      setError(
+        tr(
+          "Invoice created but line items failed — edit it in the database.",
+          "تم إنشاء الفاتورة لكن فشل حفظ البنود — عدّلها من قاعدة البيانات.",
+        ),
+      );
       return;
     }
-    toast.success("Invoice created");
+    toast.success(tr("Invoice created", "تم إنشاء الفاتورة"));
     onCreated();
   }
 
@@ -544,12 +609,12 @@ function CreateInvoiceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>New invoice</DialogTitle>
+          <DialogTitle>{tr("New invoice", "فاتورة جديدة")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           {/* Patient */}
           <div>
-            <Label className="mb-1 block text-xs">Patient</Label>
+            <Label className="mb-1 block text-xs">{tr("Patient", "المريض")}</Label>
             {patient ? (
               <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-3 py-2.5">
                 <div>
@@ -559,7 +624,7 @@ function CreateInvoiceDialog({
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setPatient(null)}>
-                  Change
+                  {tr("Change", "تغيير")}
                 </Button>
               </div>
             ) : (
@@ -568,7 +633,7 @@ function CreateInvoiceDialog({
                 <Input
                   value={patientQuery}
                   onChange={(e) => setPatientQuery(e.target.value)}
-                  placeholder="Search by name or phone…"
+                  placeholder={tr("Search by name or phone…", "البحث بالاسم أو الهاتف…")}
                   className={`${inputCls} ps-9`}
                   list="billing-patients"
                 />
@@ -604,25 +669,27 @@ function CreateInvoiceDialog({
 
           {/* Line items */}
           <div className="space-y-2">
-            <Label className="block text-xs">Items</Label>
+            <Label className="block text-xs">{tr("Items", "البنود")}</Label>
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_64px_96px_32px] items-end gap-2">
                 <div>
                   {i === 0 && (
                     <span className="mb-1 block text-[10px] text-muted-foreground">
-                      Description / service
+                      {tr("Description / service", "الوصف / الخدمة")}
                     </span>
                   )}
                   <Input
                     value={l.description}
                     onChange={(e) => setLine(i, { description: e.target.value })}
                     className={inputCls}
-                    placeholder="e.g. Teeth whitening"
+                    placeholder={tr("e.g. Teeth whitening", "مثال: تبييض الأسنان")}
                   />
                 </div>
                 <div>
                   {i === 0 && (
-                    <span className="mb-1 block text-[10px] text-muted-foreground">Qty</span>
+                    <span className="mb-1 block text-[10px] text-muted-foreground">
+                      {tr("Qty", "الكمية")}
+                    </span>
                   )}
                   <Input
                     type="number"
@@ -635,7 +702,7 @@ function CreateInvoiceDialog({
                 <div>
                   {i === 0 && (
                     <span className="mb-1 block text-[10px] text-muted-foreground">
-                      Price (EGP)
+                      {tr("Price (EGP)", "السعر (ج.م)")}
                     </span>
                   )}
                   <Input
@@ -664,7 +731,7 @@ function CreateInvoiceDialog({
                   setLines((ls) => [...ls, { description: "", qty: 1, unit_price: 0 }])
                 }
               >
-                + Add line
+                + {tr("Add line", "إضافة بند")}
               </Button>
               <Select
                 onValueChange={(v) => {
@@ -673,14 +740,15 @@ function CreateInvoiceDialog({
                 }}
               >
                 <SelectTrigger className="h-8 w-48 text-xs">
-                  <SelectValue placeholder="Pick from services…" />
+                  <SelectValue placeholder={tr("Pick from services…", "اختر من الخدمات…")} />
                 </SelectTrigger>
                 <SelectContent>
                   {services
                     .filter((s) => s.price != null)
                     .map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        {s.name_ar ?? s.name_en} — {fmtMoney(s.price!)}
+                        {lang === "ar" ? (s.name_ar ?? s.name_en) : s.name_en} —{" "}
+                        {fmtMoney(s.price!)}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -690,7 +758,7 @@ function CreateInvoiceDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="mb-1 block text-xs">Discount (EGP)</Label>
+              <Label className="mb-1 block text-xs">{tr("Discount (EGP)", "الخصم (ج.م)")}</Label>
               <Input
                 type="number"
                 min={0}
@@ -700,7 +768,7 @@ function CreateInvoiceDialog({
               />
             </div>
             <div className="flex items-end justify-between rounded-xl bg-muted/50 px-3 py-2">
-              <span className="text-xs text-muted-foreground">Total</span>
+              <span className="text-xs text-muted-foreground">{tr("Total", "الإجمالي")}</span>
               <span className="text-lg font-semibold text-foreground">{fmtMoney(total)}</span>
             </div>
           </div>
@@ -714,7 +782,7 @@ function CreateInvoiceDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Create invoice"}
+            {saving ? tr("Saving…", "جاري الحفظ…") : tr("Create invoice", "إنشاء الفاتورة")}
           </Button>
         </div>
       </DialogContent>
@@ -735,6 +803,8 @@ function RecordPaymentDialog({
   onOpenChange: (v: boolean) => void;
   onSaved: () => void;
 }) {
+  const { tr, lang } = useI18n();
+  const fmtMoney = (n: number) => fmtMoneyL(n, lang, 2);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
@@ -756,7 +826,7 @@ function RecordPaymentDialog({
     if (!supabase) return;
     const amt = Number(amount);
     if (!amt || amt <= 0) {
-      setError("Enter a valid amount.");
+      setError(tr("Enter a valid amount.", "أدخل مبلغًا صحيحًا."));
       return;
     }
     setSaving(true);
@@ -770,10 +840,10 @@ function RecordPaymentDialog({
     });
     setSaving(false);
     if (pErr) {
-      setError("Could not record payment.");
+      setError(tr("Could not record payment.", "تعذر تسجيل الدفعة."));
       return;
     }
-    toast.success("Payment recorded");
+    toast.success(tr("Payment recorded", "تم تسجيل الدفعة"));
     onSaved();
   }
 
@@ -781,14 +851,15 @@ function RecordPaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Record payment</DialogTitle>
+          <DialogTitle>{tr("Record payment", "تسجيل دفعة")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Remaining: <span className="font-semibold text-foreground">{fmtMoney(remaining)}</span>
+            {tr("Remaining", "المتبقي")}:{" "}
+            <span className="font-semibold text-foreground">{fmtMoney(remaining)}</span>
           </p>
           <div>
-            <Label className="mb-1 block text-xs">Amount (EGP)</Label>
+            <Label className="mb-1 block text-xs">{tr("Amount (EGP)", "المبلغ (ج.م)")}</Label>
             <Input
               type="number"
               min={0}
@@ -798,22 +869,24 @@ function RecordPaymentDialog({
             />
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Method</Label>
+            <Label className="mb-1 block text-xs">{tr("Method", "طريقة الدفع")}</Label>
             <Select value={method} onValueChange={setMethod}>
               <SelectTrigger className={inputCls}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(METHOD_LABELS).map(([v, l]) => (
+                {Object.keys(METHOD_LABELS).map((v) => (
                   <SelectItem key={v} value={v}>
-                    {l}
+                    {methodLabel(v, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label className="mb-1 block text-xs">Reference (optional)</Label>
+            <Label className="mb-1 block text-xs">
+              {tr("Reference (optional)", "مرجع (اختياري)")}
+            </Label>
             <Input
               value={reference}
               onChange={(e) => setReference(e.target.value)}
@@ -828,7 +901,7 @@ function RecordPaymentDialog({
             disabled={saving}
             className="w-full bg-deep text-deep-foreground"
           >
-            {saving ? "Saving…" : "Record payment"}
+            {saving ? tr("Saving…", "جاري الحفظ…") : tr("Record payment", "تسجيل دفعة")}
           </Button>
         </div>
       </DialogContent>

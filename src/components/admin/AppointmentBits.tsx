@@ -4,8 +4,10 @@ import {
   NEXT_STATUS,
   STATUS_META,
   fmtTime12,
+  statusLabel,
   type AppointmentStatus,
 } from "@/lib/admin/appointments";
+import { fmtMoney } from "@/lib/admin/format";
 
 export type AppointmentRow = {
   id: string;
@@ -25,10 +27,11 @@ export const APPOINTMENT_SELECT =
   "patient_id, id, starts_at, ends_at, status, source, notes, dentist_id, service_id, patients(full_name, phone), services(code, name_en, name_ar)";
 
 export function StatusPill({ status }: { status: AppointmentStatus }) {
+  const { lang } = useI18n();
   const meta = STATUS_META[status];
   return (
     <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${meta.cls}`}>
-      {meta.label}
+      {statusLabel(status, lang)}
     </span>
   );
 }
@@ -38,13 +41,16 @@ export function AppointmentItem({
   onStatus,
   onEdit,
   compact,
+  balance,
 }: {
   a: AppointmentRow;
   onStatus: (a: AppointmentRow, to: AppointmentStatus) => void;
   onEdit?: (a: AppointmentRow) => void;
   compact?: boolean;
+  /** Amount the patient still owes from earlier invoices (shown when > 0). */
+  balance?: number;
 }) {
-  const { t } = useI18n();
+  const { t, tr, lang } = useI18n();
   const next = NEXT_STATUS[a.status];
   const canNoShow = a.status === "arrived" || a.status === "waiting";
   const canCancel = !["completed", "cancelled", "no_show"].includes(a.status);
@@ -55,7 +61,7 @@ export function AppointmentItem({
         className="min-w-[118px] shrink-0 text-sm font-semibold tabular-nums text-foreground"
         dir="ltr"
       >
-        {fmtTime12(a.starts_at)} – {fmtTime12(a.ends_at)}
+        {fmtTime12(a.starts_at, lang)} – {fmtTime12(a.ends_at, lang)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">
@@ -63,9 +69,18 @@ export function AppointmentItem({
         </p>
         {!compact && (
           <p className="truncate text-xs text-muted-foreground">
-            {a.services ? (a.services.name_ar ?? a.services.name_en) : t("apptService")}
+            {a.services
+              ? lang === "ar"
+                ? (a.services.name_ar ?? a.services.name_en)
+                : a.services.name_en
+              : t("apptService")}
             {a.patients?.phone ? ` · ${a.patients.phone}` : ""}
             {a.source === "web" && ` · ${t("apptWeb")}`}
+          </p>
+        )}
+        {balance != null && balance > 0 && (
+          <p className="mt-0.5 text-xs font-semibold text-amber-700">
+            {tr("Still owes", "متبقي عليه")}: {fmtMoney(balance, lang)}
           </p>
         )}
         {a.notes && (
@@ -76,7 +91,7 @@ export function AppointmentItem({
       <div className="flex items-center gap-1.5">
         {next && (
           <Button size="sm" variant="secondary" onClick={() => onStatus(a, next)}>
-            → {STATUS_META[next].label}
+            {lang === "ar" ? "←" : "→"} {statusLabel(next, lang)}
           </Button>
         )}
         {canNoShow && (

@@ -3,7 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
-import { STATUS_META, fmtTime12, type AppointmentStatus } from "@/lib/admin/appointments";
+import {
+  STATUS_META,
+  fmtTime12,
+  statusLabel,
+  type AppointmentStatus,
+} from "@/lib/admin/appointments";
+import { fetchOpenInvoices, type OpenInvoice } from "@/lib/admin/balances";
+import { fmtIsoDate, fmtMoney, fmtYmd } from "@/lib/admin/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -64,13 +71,16 @@ function PatientsPage() {
 }
 
 function PatientsInner() {
-  const { t } = useI18n();
+  const { t, tr, lang } = useI18n();
+  const [openInvoices, setOpenInvoices] = useState<OpenInvoice[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Patient | null>(null);
   const [detail, setDetail] = useState<ApptRow[]>([]);
-  const [noteHistory, setNoteHistory] = useState<{ id: string; note: string; note_date: string; created_at: string }[]>([]);
+  const [noteHistory, setNoteHistory] = useState<
+    { id: string; note: string; note_date: string; created_at: string }[]
+  >([]);
   const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -92,7 +102,7 @@ function PatientsInner() {
       return;
     }
     setPatients((data as Patient[]) ?? []);
-  }, [q]);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const t = setTimeout(load, q ? 300 : 0);
@@ -103,8 +113,12 @@ function PatientsInner() {
     if (!supabase || !selected) {
       setDetail([]);
       setNoteHistory([]);
+      setOpenInvoices([]);
       return;
     }
+    fetchOpenInvoices([selected.id])
+      .then(setOpenInvoices)
+      .catch(() => setOpenInvoices([]));
     supabase
       .from("appointments")
       .select("id, starts_at, status, services(name_en, name_ar)")
@@ -118,14 +132,20 @@ function PatientsInner() {
       .select("id, note, note_date, created_at")
       .eq("patient_id", selected.id)
       .order("note_date", { ascending: false })
-      .then(({ data }) => setNoteHistory((data as { id: string; note: string; note_date: string; created_at: string }[]) ?? []));
+      .then(({ data }) =>
+        setNoteHistory(
+          (data as { id: string; note: string; note_date: string; created_at: string }[]) ?? [],
+        ),
+      );
   }, [selected]);
 
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("adminPatients")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {t("adminPatients")}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {patients.length} {t("patientsRecords")}
           </p>
@@ -209,11 +229,30 @@ function PatientsInner() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("adminRegistered")}</p>
-                  <p className="font-medium">
-                    {new Date(selected.created_at).toLocaleDateString("en-GB")}
-                  </p>
+                  <p className="font-medium">{fmtIsoDate(selected.created_at, lang)}</p>
                 </div>
               </div>
+
+              {openInvoices.length > 0 && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-amber-900">
+                  <p className="text-sm font-semibold">
+                    {tr("Still owes", "متبقي عليه")}:{" "}
+                    {fmtMoney(
+                      openInvoices.reduce((s, i) => s + i.remaining, 0),
+                      lang,
+                    )}
+                  </p>
+                  <ul className="mt-1 space-y-0.5 text-xs">
+                    {openInvoices.map((inv) => (
+                      <li key={inv.id}>
+                        {tr("Invoice", "فاتورة")} #{String(inv.invoice_no).padStart(4, "0")} ·{" "}
+                        {tr("paid", "مدفوع")} {fmtMoney(inv.amount_paid, lang)} {tr("of", "من")}{" "}
+                        {fmtMoney(inv.total, lang)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <TreatmentPlans patientId={selected.id} />
 
@@ -232,15 +271,22 @@ function PatientsInner() {
                       >
                         <span className="text-foreground">
                           {a.services
-                            ? (a.services.name_ar ?? a.services.name_en)
+                            ? lang === "ar"
+                              ? (a.services.name_ar ?? a.services.name_en)
+                              : a.services.name_en
                             : t("apptService")}
                         </span>
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                          {fmtTime12(a.starts_at)}
+                          {fmtIsoDate(a.starts_at, lang, {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}{" "}
+                          {fmtTime12(a.starts_at, lang)}
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_META[a.status].cls}`}
                           >
-                            {STATUS_META[a.status].label}
+                            {statusLabel(a.status, lang)}
                           </span>
                         </span>
                       </li>
@@ -261,11 +307,13 @@ function PatientsInner() {
                       <li key={n.id} className="px-3 py-2 text-sm">
                         <p className="text-sm text-foreground">{n.note}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(n.note_date).toLocaleDateString("en-GB")}{" "}
-                          {n.created_at ? ` · ${new Date(n.created_at).toLocaleString("en-GB", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}` : ""}
+                          {fmtYmd(n.note_date, lang, {
+                            weekday: "long",
+                            day: "numeric",
+                            month: "long",
+                            year: "numeric",
+                          })}
+                          {n.created_at ? ` · ${fmtTime12(n.created_at, lang)}` : ""}
                         </p>
                       </li>
                     ))}
@@ -390,7 +438,7 @@ const ITEM_STATUS_CLS: Record<PlanItem["status"], string> = {
 };
 
 function TreatmentPlans({ patientId }: { patientId: string }) {
-  const { t } = useI18n();
+  const { t, tr, lang } = useI18n();
   const [plans, setPlans] = useState<(TreatmentPlan & { items: PlanItem[] })[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [adding, setAdding] = useState(false);
@@ -471,8 +519,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
     load();
   }
 
-  const fmtEgp = (n: number | null) =>
-    n == null ? "" : `EGP ${Number(n).toLocaleString("en-EG", { maximumFractionDigits: 0 })}`;
+  const fmtEgp = (n: number | null) => (n == null ? "" : fmtMoney(n, lang));
 
   return (
     <div>
@@ -515,9 +562,9 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                   onChange={(e) => setPlanStatus(p, e.target.value as TreatmentPlan["status"])}
                   className="rounded-lg border border-input bg-background px-2 py-1 text-xs text-foreground"
                 >
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="archived">Archived</option>
+                  <option value="active">{tr("Active", "نشطة")}</option>
+                  <option value="completed">{tr("Completed", "مكتملة")}</option>
+                  <option value="archived">{tr("Archived", "مؤرشفة")}</option>
                 </select>
               </div>
               <ul className="divide-y divide-border">
@@ -535,10 +582,10 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                       onChange={(e) => setItemStatus(it, e.target.value as PlanItem["status"])}
                       className={`rounded-full border-0 px-2 py-1 text-[10px] font-semibold ${ITEM_STATUS_CLS[it.status]}`}
                     >
-                      <option value="planned">Planned</option>
-                      <option value="in_progress">In progress</option>
-                      <option value="done">Done</option>
-                      <option value="skipped">Skipped</option>
+                      <option value="planned">{tr("Planned", "مخطط")}</option>
+                      <option value="in_progress">{tr("In progress", "جاري")}</option>
+                      <option value="done">{tr("Done", "تم")}</option>
+                      <option value="skipped">{tr("Skipped", "تم التخطي")}</option>
                     </select>
                   </li>
                 ))}
@@ -574,7 +621,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                   onChange={(e) =>
                     setItemDraft((m) => ({ ...m, [p.id]: { ...draft, price: e.target.value } }))
                   }
-                  placeholder="EGP"
+                  placeholder={tr("EGP", "ج.م")}
                   type="number"
                   min={0}
                   className="h-9 w-20 text-xs"
@@ -586,7 +633,7 @@ function TreatmentPlans({ patientId }: { patientId: string }) {
                   onClick={() => addItem(p.id)}
                   disabled={draft.desc.trim().length < 2}
                 >
-                  Add
+                  {t("patientsPlanAdd")}
                 </Button>
               </div>
             </div>

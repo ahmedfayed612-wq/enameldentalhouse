@@ -5,6 +5,8 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
 import { todayYmd } from "@/lib/admin/appointments";
 import { CalendarDays, Hourglass, Receipt, Users, Wallet } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { fmtMoney, fmtNum } from "@/lib/admin/format";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminOverview,
@@ -33,6 +35,7 @@ function StatCard({
 }
 
 function AdminOverview() {
+  const { tr, lang } = useI18n();
   const [counts, setCounts] = useState<{
     today: number | null;
     patients: number | null;
@@ -80,32 +83,32 @@ function AdminOverview() {
     <RequireAuth>
       <AdminShell>
         <div className="mx-auto max-w-5xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Overview</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Today's operations at a glance.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {tr("Overview", "نظرة عامة")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {tr("Today's operations at a glance.", "ملخص سريع لعمل اليوم.")}
+          </p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
-              label="Appointments today"
-              value={counts.today === null ? "—" : String(counts.today)}
+              label={tr("Appointments today", "مواعيد اليوم")}
+              value={counts.today === null ? "—" : fmtNum(counts.today, lang)}
               icon={CalendarDays}
             />
             <StatCard
-              label="In the clinic now"
-              value={counts.waiting === null ? "—" : String(counts.waiting)}
+              label={tr("In the clinic now", "داخل العيادة الآن")}
+              value={counts.waiting === null ? "—" : fmtNum(counts.waiting, lang)}
               icon={Hourglass}
             />
             <StatCard
-              label="Patients"
-              value={counts.patients === null ? "—" : String(counts.patients)}
+              label={tr("Patients", "المرضى")}
+              value={counts.patients === null ? "—" : fmtNum(counts.patients, lang)}
               icon={Users}
             />
             <StatCard
-              label="Collected today"
-              value={
-                counts.collectedToday === null
-                  ? "—"
-                  : `EGP ${counts.collectedToday.toLocaleString("en-EG", { maximumFractionDigits: 0 })}`
-              }
+              label={tr("Collected today", "المحصّل اليوم")}
+              value={counts.collectedToday === null ? "—" : fmtMoney(counts.collectedToday, lang)}
               icon={Wallet}
             />
           </div>
@@ -114,20 +117,20 @@ function AdminOverview() {
             {[
               {
                 to: "/admin/waiting-room",
-                label: "Waiting room",
-                desc: "Live patient flow board",
+                label: tr("Waiting room", "غرفة الانتظار"),
+                desc: tr("Live patient flow board", "متابعة حركة المرضى لحظة بلحظة"),
                 icon: Hourglass,
               },
               {
                 to: "/admin/appointments",
-                label: "Appointments",
-                desc: "Day, week and month calendar",
+                label: tr("Appointments", "المواعيد"),
+                desc: tr("Day, week and month calendar", "تقويم باليوم والأسبوع والشهر"),
                 icon: CalendarDays,
               },
               {
                 to: "/admin/billing",
-                label: "Billing",
-                desc: "Invoices and payments",
+                label: tr("Billing", "الفواتير"),
+                desc: tr("Invoices and payments", "الفواتير والمدفوعات"),
                 icon: Receipt,
               },
             ].map(({ to, label, desc, icon: Icon }) => (

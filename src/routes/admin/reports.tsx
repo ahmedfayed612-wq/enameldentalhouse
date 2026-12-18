@@ -4,7 +4,9 @@ import { supabase } from "@/lib/supabase";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequireAuth } from "@/components/admin/RequireAuth";
 import { cairoParts, todayYmd } from "@/lib/admin/appointments";
-import { STATUS_META, type AppointmentStatus } from "@/lib/admin/appointments";
+import { STATUS_META, statusLabel, type AppointmentStatus } from "@/lib/admin/appointments";
+import { useI18n } from "@/lib/i18n";
+import { expenseCategoryLabel, fmtMoney, fmtNum, fmtYmd } from "@/lib/admin/format";
 import { CalendarDays, Receipt, TrendingUp, Users, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/admin/reports")({
@@ -51,6 +53,7 @@ function ReportsPage() {
 }
 
 function ReportsInner() {
+  const { tr, lang } = useI18n();
   const [appts, setAppts] = useState<ApptLite[]>([]);
   const [invoices, setInvoices] = useState<InvoiceLite[]>([]);
   const [expenses, setExpenses] = useState<ExpenseLite[]>([]);
@@ -133,7 +136,7 @@ function ReportsInner() {
   }, [expenses]);
   const maxExp = Math.max(1, ...expByCat.map(([, v]) => v));
 
-  const fmt = (n: number) => `EGP ${n.toLocaleString("en-EG", { maximumFractionDigits: 0 })}`;
+  const fmt = (n: number) => fmtMoney(n, lang);
 
   if (loading) {
     return (
@@ -149,82 +152,108 @@ function ReportsInner() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reports</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+        {tr("Reports", "التقارير")}
+      </h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Last 14 days operations · this month's finances
+        {tr(
+          "Last 14 days operations · this month's finances",
+          "تشغيل آخر ١٤ يومًا · ماليات الشهر الحالي",
+        )}
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Appointments (14d)"
-          value={String(stats.appts)}
+          label={tr("Appointments (14d)", "المواعيد (١٤ يومًا)")}
+          value={fmtNum(stats.appts, lang)}
           icon={CalendarDays}
-          hint={`${stats.completed} completed`}
+          hint={tr(`${stats.completed} completed`, `${fmtNum(stats.completed, lang)} تم`)}
         />
-        <StatCard label="New patients (month)" value={String(newPatients ?? 0)} icon={Users} />
         <StatCard
-          label="Revenue collected (month)"
+          label={tr("New patients (month)", "مرضى جدد (الشهر)")}
+          value={fmtNum(newPatients ?? 0, lang)}
+          icon={Users}
+        />
+        <StatCard
+          label={tr("Revenue collected (month)", "الإيراد المحصّل (الشهر)")}
           value={fmt(stats.revenue)}
           icon={TrendingUp}
-          hint={`of ${fmt(stats.billed)} billed`}
+          hint={tr(`of ${fmt(stats.billed)} billed`, `من ${fmt(stats.billed)} إجمالي الفواتير`)}
         />
         <StatCard
-          label="Net (revenue − expenses)"
+          label={tr("Net (revenue − expenses)", "الصافي (الإيراد − المصروفات)")}
           value={fmt(stats.net)}
           icon={Wallet}
-          hint={`${fmt(stats.spent)} spent`}
+          hint={tr(`${fmt(stats.spent)} spent`, `${fmt(stats.spent)} مصروفات`)}
         />
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {/* Daily appointments bar chart */}
         <section className="card-soft p-5">
-          <h2 className="text-base font-semibold text-foreground">Appointments per day</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            {tr("Appointments per day", "المواعيد لكل يوم")}
+          </h2>
           <div className="mt-4 flex h-40 items-end gap-1.5">
             {daily.map(([d, v]) => (
               <div key={d} className="group flex flex-1 flex-col items-center gap-1">
                 <div
                   className="w-full rounded-t-md bg-primary/70 transition-colors group-hover:bg-primary"
                   style={{ height: `${Math.max(4, (v.total / maxDaily) * 100)}%` }}
-                  title={`${d}: ${v.total} (${v.done} done)`}
+                  title={tr(
+                    `${d}: ${v.total} (${v.done} done)`,
+                    `${fmtYmd(d, lang, { weekday: "long", day: "numeric", month: "long" })}: ${fmtNum(v.total, lang)} (${fmtNum(v.done, lang)} تم)`,
+                  )}
                 />
-                <span className="text-[9px] text-muted-foreground">{d.slice(8)}</span>
+                <span className="text-[9px] text-muted-foreground">
+                  {fmtNum(Number(d.slice(8)), lang)}
+                </span>
               </div>
             ))}
             {daily.length === 0 && (
-              <p className="w-full text-center text-sm text-muted-foreground">No data yet.</p>
+              <p className="w-full text-center text-sm text-muted-foreground">
+                {tr("No data yet.", "لا توجد بيانات بعد.")}
+              </p>
             )}
           </div>
         </section>
 
         {/* Appointment status breakdown */}
         <section className="card-soft p-5">
-          <h2 className="text-base font-semibold text-foreground">Status breakdown</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            {tr("Status breakdown", "توزيع الحالات")}
+          </h2>
           <ul className="mt-4 space-y-2">
             {statusBreakdown.map(([s, n]) => (
               <li key={s} className="flex items-center justify-between text-sm">
                 <span
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_META[s].cls}`}
                 >
-                  {STATUS_META[s].label}
+                  {statusLabel(s, lang)}
                 </span>
-                <span className="font-medium text-foreground">{n}</span>
+                <span className="font-medium text-foreground">{fmtNum(n, lang)}</span>
               </li>
             ))}
             {statusBreakdown.length === 0 && (
-              <p className="text-sm text-muted-foreground">No appointments in range.</p>
+              <p className="text-sm text-muted-foreground">
+                {tr("No appointments in range.", "لا توجد مواعيد في هذه الفترة.")}
+              </p>
             )}
           </ul>
         </section>
 
         {/* Expenses by category */}
         <section className="card-soft p-5">
-          <h2 className="text-base font-semibold text-foreground">Expenses by category</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            {tr("Expenses by category", "المصروفات حسب الفئة")}
+          </h2>
           <ul className="mt-4 space-y-2.5">
             {expByCat.map(([cat, amt]) => (
               <li key={cat}>
                 <div className="flex justify-between text-sm">
-                  <span className="capitalize text-foreground">{cat}</span>
+                  <span className="capitalize text-foreground">
+                    {expenseCategoryLabel(cat, lang)}
+                  </span>
                   <span className="font-medium text-foreground">{fmt(amt)}</span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
@@ -238,7 +267,7 @@ function ReportsInner() {
             {expByCat.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 <Receipt className="me-1 inline h-4 w-4" />
-                No expenses recorded this month.
+                {tr("No expenses recorded this month.", "لا توجد مصروفات مسجلة هذا الشهر.")}
               </p>
             )}
           </ul>
@@ -246,12 +275,17 @@ function ReportsInner() {
 
         {/* Outstanding */}
         <section className="card-soft p-5">
-          <h2 className="text-base font-semibold text-foreground">Receivables</h2>
+          <h2 className="text-base font-semibold text-foreground">
+            {tr("Receivables", "مستحقات لم تُحصّل")}
+          </h2>
           <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
             {fmt(stats.billed - stats.revenue)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Outstanding balance across this month's invoices.
+            {tr(
+              "Outstanding balance across this month's invoices.",
+              "المبالغ المتبقية على فواتير هذا الشهر.",
+            )}
           </p>
         </section>
       </div>
