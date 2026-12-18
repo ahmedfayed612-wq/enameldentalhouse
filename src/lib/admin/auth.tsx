@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -41,6 +42,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     supabase ? { status: "loading" } : { status: "unconfigured" },
   );
 
+  // User whose profile is loaded, so token refreshes don't refetch it.
+  const loadedUserId = useRef<string | null>(null);
+
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
@@ -54,20 +58,35 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       }
       const profile = await loadProfile(session.user.id);
       if (!mounted) return;
+      loadedUserId.current = session.user.id;
       setState({ status: "signed_in", session, profile });
     });
 
+    // IMPORTANT: this callback must not await Supabase calls. Supabase runs it
+    // while holding its auth lock (e.g. during a background token refresh); a
+    // query awaited here waits for that same lock and every later request —
+    // saving an appointment included — hangs forever. So update state
+    // synchronously and load the profile after the callback has returned.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       if (!session) {
+        loadedUserId.current = null;
         setState({ status: "signed_out" });
         return;
       }
-      const profile = await loadProfile(session.user.id);
-      if (!mounted) return;
-      setState({ status: "signed_in", session, profile });
+      if (loadedUserId.current === session.user.id) {
+        // Token refresh: keep the loaded profile, just swap in the new session.
+        setState((prev) => (prev.status === "signed_in" ? { ...prev, session } : prev));
+        return;
+      }
+      setTimeout(async () => {
+        const profile = await loadProfile(session.user.id);
+        if (!mounted) return;
+        loadedUserId.current = session.user.id;
+        setState({ status: "signed_in", session, profile });
+      }, 0);
     });
 
     return () => {
@@ -84,6 +103,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase?.auth.signOut();
+    loadedUserId.current = null;
     setState({ status: "signed_out" });
   }, []);
 
