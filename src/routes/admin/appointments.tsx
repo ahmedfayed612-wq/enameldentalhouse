@@ -547,8 +547,9 @@ function CreateAppointmentDialog({
 
     const start = cairoToUtc(date, startTime);
     const end = cairoToUtc(date, endTime);
-    if (!validRange(start, end)) {
-      setError(t("apptInvalidTime"));
+    const timeErr = timeError(start, end);
+    if (timeErr) {
+      setError(t(timeErr));
       return;
     }
 
@@ -777,7 +778,11 @@ function CreateAppointmentDialog({
               <Input
                 type="time"
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStartTime(v);
+                  setEndTime((cur) => (v && (!cur || cur <= v) ? addMinutes(v, 30) : cur));
+                }}
                 className={inputCls}
               />
             </div>
@@ -857,8 +862,9 @@ function EditAppointmentDialog({
 
     const start = cairoToUtc(date, startTime);
     const end = cairoToUtc(date, endTime);
-    if (!validRange(start, end)) {
-      setError(t("apptInvalidTime"));
+    const timeErr = timeError(start, end);
+    if (timeErr) {
+      setError(t(timeErr));
       return;
     }
 
@@ -964,7 +970,11 @@ function EditAppointmentDialog({
               <Input
                 type="time"
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStartTime(v);
+                  setEndTime((cur) => (v && (!cur || cur <= v) ? addMinutes(v, 30) : cur));
+                }}
                 className={inputCls}
               />
             </div>
@@ -1047,9 +1057,18 @@ function PatientBalanceNotice({ patientId }: { patientId: string | null }) {
   );
 }
 
-/** Both times are complete and the end is after the start. */
-function validRange(start: Date, end: Date): boolean {
-  return !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end > start;
+/** Why the chosen times can't be saved, or null when they're fine. */
+function timeError(start: Date, end: Date): "apptTimeIncomplete" | "apptEndBeforeStart" | null {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "apptTimeIncomplete";
+  if (end <= start) return "apptEndBeforeStart";
+  return null;
+}
+
+/** "HH:MM" plus minutes, capped at 23:59 so it stays on the same day. */
+function addMinutes(time: string, mins: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = Math.min(h * 60 + m + mins, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 /** Convert a clinic-local (Africa/Cairo) date+HH:MM to a UTC Date. */
