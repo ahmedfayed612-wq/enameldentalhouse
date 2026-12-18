@@ -229,7 +229,8 @@ const en = {
   apptLoadFail: "Failed to load appointments",
   apptUpdateFail: "Update failed",
   apptOverlap: "That time overlaps an existing appointment.",
-  apptInvalidTime: "Pick a valid start time and an end time after it.",
+  apptInvalidTime:
+    "Enter the full start and end time (including AM/PM), with the end after the start.",
   apptCreateFail: "Could not create appointment.",
   apptUpdateFail2: "Could not update appointment.",
   apptCancelConfirm: "Cancel this appointment?",
@@ -478,7 +479,7 @@ const ar: typeof en = {
   apptLoadFail: "فشل تحميل المواعيد",
   apptUpdateFail: "فشل التحديث",
   apptOverlap: "هذا الوقت يتداخل مع موعد موجود.",
-  apptInvalidTime: "اختر وقت البدء ووقت انتهاء بعده.",
+  apptInvalidTime: "أدخل وقت البدء ووقت الانتهاء كاملين (مع ص/م)، ويكون وقت الانتهاء بعد البدء.",
   apptCreateFail: "تعذر إنشاء الموعد.",
   apptUpdateFail2: "تعذر تحديث الموعد.",
   apptCancelConfirm: "هل تريد إلغاء هذا الموعد؟",

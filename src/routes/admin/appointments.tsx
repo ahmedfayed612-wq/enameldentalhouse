@@ -544,13 +544,31 @@ function CreateAppointmentDialog({
   async function submit() {
     if (!supabase) return;
     setError(null);
-    setSaving(true);
 
+    const start = cairoToUtc(date, startTime);
+    const end = cairoToUtc(date, endTime);
+    if (!validRange(start, end)) {
+      setError(t("apptInvalidTime"));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveNew(start, end);
+    } catch (e) {
+      console.error("Create appointment failed", e);
+      setError(t("apptCreateFail"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveNew(start: Date, end: Date) {
+    if (!supabase) return;
     let patientId = patient?.id ?? null;
     if (isNewPatient || !patientId) {
       if (newName.trim().length < 2) {
         setError(t("patientsNameRequired"));
-        setSaving(false);
         return;
       }
       const phone = newPhone.replace(/\s/g, "");
@@ -569,19 +587,10 @@ function CreateAppointmentDialog({
           .single();
         if (pErr || !created) {
           setError(t("patientsCreateFail"));
-          setSaving(false);
           return;
         }
         patientId = created.id;
       }
-    }
-
-    const start = cairoToUtc(date, startTime);
-    const end = cairoToUtc(date, endTime);
-    if (!startTime || !endTime || end <= start) {
-      setError(t("apptInvalidTime"));
-      setSaving(false);
-      return;
     }
 
     const { data: created, error: aErr } = await supabase
@@ -598,7 +607,6 @@ function CreateAppointmentDialog({
       })
       .select("id")
       .single();
-    setSaving(false);
     if (aErr || !created) {
       setError(
         (aErr as { code?: string })?.code === "23P01" ? t("apptOverlap") : t("apptCreateFail"),
@@ -846,16 +854,27 @@ function EditAppointmentDialog({
   async function submit() {
     if (!supabase) return;
     setError(null);
-    setSaving(true);
 
     const start = cairoToUtc(date, startTime);
     const end = cairoToUtc(date, endTime);
-    if (!startTime || !endTime || end <= start) {
+    if (!validRange(start, end)) {
       setError(t("apptInvalidTime"));
-      setSaving(false);
       return;
     }
 
+    setSaving(true);
+    try {
+      await saveEdit(start, end);
+    } catch (e) {
+      console.error("Update appointment failed", e);
+      setError(t("apptUpdateFail2"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveEdit(start: Date, end: Date) {
+    if (!supabase) return;
     markLocalChange(appointment.id);
     const { error: aErr } = await supabase
       .from("appointments")
@@ -867,7 +886,6 @@ function EditAppointmentDialog({
         updated_at: new Date().toISOString(),
       })
       .eq("id", appointment.id);
-    setSaving(false);
     if (aErr) {
       setError(aErr.code === "23P01" ? t("apptOverlap") : t("apptUpdateFail2"));
       return;
@@ -1029,9 +1047,18 @@ function PatientBalanceNotice({ patientId }: { patientId: string | null }) {
   );
 }
 
+/** Both times are complete and the end is after the start. */
+function validRange(start: Date, end: Date): boolean {
+  return !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end > start;
+}
+
 /** Convert a clinic-local (Africa/Cairo) date+HH:MM to a UTC Date. */
 function cairoToUtc(date: string, time: string): Date {
+  // A half-filled <input type="time"> (e.g. Mac Safari/Chrome without AM/PM)
+  // reports "". Return an Invalid Date instead of letting Intl throw.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return new Date(NaN);
   const guess = new Date(`${date}T${time}:00Z`);
+  if (Number.isNaN(guess.getTime())) return guess;
   const cairo = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo",
     year: "numeric",
