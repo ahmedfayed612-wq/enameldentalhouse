@@ -114,6 +114,8 @@ const localChanges = new Map<string, number>();
 /** Remember that this tab just created/updated an appointment. */
 export function markLocalChange(appointmentId: string) {
   localChanges.set(appointmentId, Date.now());
+  // The server also pushes this change to every device, this one included.
+  if (pushActiveOnThisDevice()) closeOwnChangeNotifications(appointmentId);
 }
 
 export function isRecentLocalChange(appointmentId: string) {
@@ -124,4 +126,117 @@ export function isRecentLocalChange(appointmentId: string) {
     return false;
   }
   return true;
+}
+
+/* ---- Web Push: notifications while the dashboard is closed ---- */
+
+const PUSH_FLAG = "enamel-admin-push";
+
+export function pushSupported() {
+  return (
+    typeof window !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    notificationsSupported()
+  );
+}
+
+/** True when this device receives server pushes (so the open page should not
+ * also show its own system notification for the same event). */
+export function pushActiveOnThisDevice() {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(PUSH_FLAG) === "1";
+}
+
+function urlBase64ToUint8Array(base64: string) {
+  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4))
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const raw = atob(padded);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function b64url(buf: ArrayBuffer | null) {
+  if (!buf) return "";
+  let s = "";
+  for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * Subscribe this device to Web Push and register it for the signed-in user.
+ * Needs notification permission already granted. Never throws.
+ */
+export async function enablePush(): Promise<boolean> {
+  if (!pushSupported() || Notification.permission !== "granted") return false;
+  try {
+    const [{ supabase }, { VAPID_PUBLIC_KEY }] = await Promise.all([
+      import("@/lib/supabase"),
+      import("@/lib/push-config"),
+    ]);
+    if (!supabase || !VAPID_PUBLIC_KEY) return false;
+    const reg = await registerAdminServiceWorker();
+    if (!reg) return false;
+    const key = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+    let sub = await reg.pushManager.getSubscription();
+    // A subscription made with a different key can't receive our pushes.
+    const current = sub?.options.applicationServerKey;
+    if (sub && current && b64url(current) !== VAPID_PUBLIC_KEY) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    const { error } = await supabase.rpc("register_push_subscription", {
+      p_endpoint: sub.endpoint,
+      p_p256dh: b64url(sub.getKey("p256dh")),
+      p_auth: b64url(sub.getKey("auth")),
+      p_user_agent: navigator.userAgent,
+    });
+    if (error) {
+      localStorage.removeItem(PUSH_FLAG);
+      return false;
+    }
+    localStorage.setItem(PUSH_FLAG, "1");
+    return true;
+  } catch {
+    localStorage.removeItem(PUSH_FLAG);
+    return false;
+  }
+}
+
+/** Stop pushes to this device (turned off, or signing out). Never throws. */
+export async function disablePush(): Promise<void> {
+  if (typeof window !== "undefined") localStorage.removeItem(PUSH_FLAG);
+  if (!pushSupported()) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    const { supabase } = await import("@/lib/supabase");
+    if (supabase) {
+      await supabase.rpc("unregister_push_subscription", { p_endpoint: sub.endpoint });
+    }
+    await sub.unsubscribe();
+  } catch {
+    // ignore
+  }
+}
+
+/** Close system notifications this device got for its own change. */
+export function closeOwnChangeNotifications(appointmentId: string) {
+  if (!pushSupported()) return;
+  const close = async () => {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      const list = (await reg?.getNotifications()) ?? [];
+      for (const n of list) if (n.tag?.startsWith(`appt-${appointmentId}-`)) n.close();
+    } catch {
+      // ignore
+    }
+  };
+  for (const ms of [3000, 8000, 15000]) setTimeout(close, ms);
 }

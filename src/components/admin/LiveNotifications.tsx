@@ -7,7 +7,10 @@ import { useI18n } from "@/lib/i18n";
 import { fmtTime12, type AppointmentStatus } from "@/lib/admin/appointments";
 import { fmtIsoDate } from "@/lib/admin/format";
 import {
+  disablePush,
+  enablePush,
   isRecentLocalChange,
+  pushActiveOnThisDevice,
   notificationPermission,
   notificationsMuted,
   registerAdminServiceWorker,
@@ -71,6 +74,8 @@ export function LiveNotifications() {
     const seen = new Map<string, string>(); // appointment id -> updated_at handled
 
     registerAdminServiceWorker();
+    // Keep this device's push subscription registered for the signed-in user.
+    if (notificationPermission() === "granted" && !notificationsMuted()) void enablePush();
 
     function remember(row: WatchedRow) {
       known.set(row.id, { status: row.status, starts_at: row.starts_at });
@@ -127,6 +132,8 @@ export function LiveNotifications() {
       const title = titles[kind];
 
       toast(title, { description: body });
+      // With push on, the server already sends this device the same notification.
+      if (pushActiveOnThisDevice()) return;
       void showBrowserNotification({
         title,
         body,
@@ -280,6 +287,7 @@ export function NotificationBell() {
     if (on) {
       setNotificationsMuted(true);
       setMuted(true);
+      void disablePush();
       toast(tr("Notifications turned off on this device", "تم إيقاف الإشعارات على هذا الجهاز"));
       return;
     }
@@ -289,12 +297,18 @@ export function NotificationBell() {
       setNotificationsMuted(false);
       setMuted(false);
       await registerAdminServiceWorker();
+      const push = await enablePush();
       await showBrowserNotification({
         title: tr("Notifications are on", "تم تفعيل الإشعارات"),
-        body: tr(
-          "This device will be notified about new bookings and changes.",
-          "سيصلك على هذا الجهاز إشعار بالحجوزات الجديدة والتعديلات.",
-        ),
+        body: push
+          ? tr(
+              "This device will be notified about new bookings and changes, even when the dashboard is closed.",
+              "سيصلك على هذا الجهاز إشعار بالحجوزات الجديدة والتعديلات، حتى لو كانت لوحة التحكم مغلقة.",
+            )
+          : tr(
+              "This device will be notified about new bookings and changes while the dashboard is open.",
+              "سيصلك على هذا الجهاز إشعار بالحجوزات الجديدة والتعديلات طالما لوحة التحكم مفتوحة.",
+            ),
         tag: "notify-enabled",
       });
     } else if (result === "denied") {

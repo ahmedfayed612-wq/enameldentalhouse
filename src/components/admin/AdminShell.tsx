@@ -17,6 +17,7 @@ import {
 import { useAdminAuth, useAdminRole } from "@/lib/admin/auth";
 import { roleLabel } from "@/lib/admin/format";
 import { NotificationBell } from "@/components/admin/LiveNotifications";
+import { disablePush } from "@/lib/notifications";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const profile = state.status === "signed_in" ? state.profile : null;
 
   async function handleSignOut() {
+    // A signed-out device must stop receiving patient notifications.
+    await disablePush();
     await signOut();
     navigate({ to: "/admin/login" });
   }
